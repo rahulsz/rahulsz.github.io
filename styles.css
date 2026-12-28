@@ -1100,11 +1100,11 @@ body {
   }
 
   .sql-inputs-grid {
-    grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 136px minmax(0, 1fr);
+    gap: 10px;
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 740px) {
     .mobile-bridge-bar {
       display: flex;
       align-items: center;
@@ -1121,18 +1121,32 @@ body {
     }
 
     .sql-inputs-grid {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 8px;
+      align-items: stretch;
     }
 
     .mini-table {
-      padding: 8px;
+      padding: 8px 6px;
+    }
+
+    .mini-table-name {
+      font-size: 0.76rem;
+    }
+
+    .mini-key {
+      font-size: 0.64rem;
     }
 
     .mini-sql-table th,
     .mini-sql-table td {
-      padding: 5px 5px;
-      font-size: 0.68rem;
+      padding: 5px 4px;
+      font-size: 0.64rem;
+    }
+
+    .row-badge {
+      font-size: 0.56rem;
+      padding: 2px 5px;
     }
   }
 
