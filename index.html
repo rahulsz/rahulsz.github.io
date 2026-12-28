@@ -191,7 +191,7 @@
             </div>
             <h3 class="reel-title">5 SQL Joins Explained Slowly</h3>
             <p class="reel-summary">
-              Input: <code>users [1·Ana, 2·Ben, 3·Cleo]</code> &amp; <code>orders [1·$20, 2·$35, 4·$60]</code>. Tap any join to inspect output &amp; copy code:
+              Tap any join below to trace live row matches, dropped keys, <code>NULL</code> fills, and the exact output table:
             </p>
 
             <div class="tab-bar" role="tablist" aria-label="SQL Join Patterns">
@@ -203,17 +203,52 @@
               <button class="tab-btn" role="tab" aria-selected="false" data-join="pyspark">PySpark</button>
             </div>
 
+            <!-- Interactive Left vs Right Input Tables -->
+            <div class="sql-inputs-grid" aria-label="Source tables users and orders">
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span class="mini-table-name">users</span>
+                  <span class="mini-key">PK: id</span>
+                </div>
+                <div id="pg-users-rows" class="mini-rows"></div>
+              </div>
+
+              <div class="join-bridge" aria-hidden="true">
+                <span class="bridge-key">u.id = o.user_id</span>
+                <span id="pg-bridge-tag" class="bridge-badge">MATCH ONLY</span>
+              </div>
+
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span class="mini-table-name">orders</span>
+                  <span class="mini-key">FK: user_id</span>
+                </div>
+                <div id="pg-orders-rows" class="mini-rows"></div>
+              </div>
+            </div>
+
             <div class="playground-box">
               <div class="pg-meta">
-                <span id="pg-usecase" class="pg-usecase">Use case: Verified paid orders with active users (2 rows)</span>
+                <span id="pg-usecase" class="pg-usecase">Use case: Verified paid orders with active users</span>
                 <button type="button" id="copy-sql-btn" class="copy-chip">Copy Code</button>
               </div>
-              <pre class="code-block"><code id="pg-code">SELECT u.id, u.name, o.amount
+              <pre class="code-block"><code id="pg-code">SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 INNER JOIN orders o ON u.id = o.user_id;</code></pre>
-              <div class="output-preview">
-                <span class="output-label">OUTPUT ROWS:</span>
-                <span id="pg-output" class="output-rows">1·Ana ↔ $20 · 2·Ben ↔ $35 (Cleo &amp; order 4 dropped)</span>
+
+              <!-- Rendered SQL Output Result Table -->
+              <div class="result-panel">
+                <div class="result-head">
+                  <span class="output-label">OUTPUT RESULT TABLE</span>
+                  <span id="pg-row-count" class="row-count-pill">2 ROWS</span>
+                </div>
+                <div class="result-table-wrap">
+                  <table class="result-table" aria-live="polite">
+                    <thead id="pg-result-head"></thead>
+                    <tbody id="pg-result-body"></tbody>
+                  </table>
+                </div>
+                <p id="pg-drop-note" class="drop-note"></p>
               </div>
             </div>
           </article>

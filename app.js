@@ -4,51 +4,163 @@
     leadWebhookUrl: "",
   };
 
+  const SOURCE_USERS = [
+    { id: 1, label: "1 · Ana" },
+    { id: 2, label: "2 · Ben" },
+    { id: 3, label: "3 · Cleo" },
+  ];
+
+  const SOURCE_ORDERS = [
+    { uid: 1, label: "1 · $20" },
+    { uid: 2, label: "2 · $35" },
+    { uid: 4, label: "4 · $60" },
+  ];
+
   const JOIN_EXAMPLES = {
     inner: {
-      useCase: "Use case: Verified paid orders with active users (2 rows)",
-      code: `SELECT u.id, u.name, o.amount
+      useCase: "Use case: Verified paid orders with active users",
+      bridgeTag: "MATCH ONLY",
+      rowCount: "2 ROWS",
+      userStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
+      orderStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
+      code: `SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 INNER JOIN orders o ON u.id = o.user_id;`,
-      output: "1·Ana ↔ $20  |  2·Ben ↔ $35  (Cleo & order 4 dropped)",
+      columns: ["u.id", "u.name", "o.user_id", "o.amount"],
+      rows: [
+        { cls: "res-match", cells: ["1", "Ana", "1", "$20"] },
+        { cls: "res-match", cells: ["2", "Ben", "2", "$35"] },
+      ],
+      dropNote: "Unmatched left (3·Cleo) and orphan order (4·$60) are dropped.",
     },
     left: {
-      useCase: "Use case: Full customer master table even with 0 orders (3 rows)",
-      code: `SELECT u.id, u.name, o.amount
+      useCase: "Use case: Full customer master table even with 0 orders",
+      bridgeTag: "ALL LEFT + NULL",
+      rowCount: "3 ROWS",
+      userStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-kept", badge: "KEPT" },
+      ],
+      orderStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
+      code: `SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 LEFT JOIN orders o ON u.id = o.user_id;`,
-      output: "1·Ana ↔ $20  |  2·Ben ↔ $35  |  3·Cleo → NULL",
+      columns: ["u.id", "u.name", "o.user_id", "o.amount"],
+      rows: [
+        { cls: "res-match", cells: ["1", "Ana", "1", "$20"] },
+        { cls: "res-match", cells: ["2", "Ben", "2", "$35"] },
+        { cls: "res-amber", cells: ["3", "Cleo", null, null] },
+      ],
+      dropNote: "Cleo stays with NULL order columns; orphan order (4·$60) is dropped.",
     },
     anti: {
-      useCase: "Use case: Isolate churned users & missing incremental keys (1 row)",
+      useCase: "Use case: Isolate churned users & missing incremental keys",
+      bridgeTag: "UNMATCHED LEFT",
+      rowCount: "1 ROW",
+      userStates: [
+        { state: "is-dropped", badge: "EXCLUDED" },
+        { state: "is-dropped", badge: "EXCLUDED" },
+        { state: "is-kept", badge: "ISOLATED" },
+      ],
+      orderStates: [
+        { state: "is-dropped", badge: "FILTERED" },
+        { state: "is-dropped", badge: "FILTERED" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
       code: `SELECT u.id, u.name
 FROM users u
 LEFT JOIN orders o ON u.id = o.user_id
 WHERE o.user_id IS NULL;`,
-      output: "ONLY: 3·Cleo → NULL  (Ana & Ben filtered out)",
+      columns: ["u.id", "u.name", "o.user_id (filter)"],
+      rows: [{ cls: "res-amber", cells: ["3", "Cleo", null] }],
+      dropNote: "Matches 1 & 2 are filtered out by WHERE o.user_id IS NULL, keeping only Cleo.",
     },
     right: {
-      useCase: "Use case: Audit orphan transactions missing user keys (3 rows)",
-      code: `SELECT u.id, u.name, o.amount
+      useCase: "Use case: Audit orphan transactions missing user keys",
+      bridgeTag: "ALL RIGHT + NULL",
+      rowCount: "3 ROWS",
+      userStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
+      orderStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-kept-purple", badge: "KEPT" },
+      ],
+      code: `SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 RIGHT JOIN orders o ON u.id = o.user_id;`,
-      output: "1·Ana ↔ $20  |  2·Ben ↔ $35  |  NULL ← $60 (uid 4)",
+      columns: ["u.id", "u.name", "o.user_id", "o.amount"],
+      rows: [
+        { cls: "res-match", cells: ["1", "Ana", "1", "$20"] },
+        { cls: "res-match", cells: ["2", "Ben", "2", "$35"] },
+        { cls: "res-purple", cells: [null, null, "4", "$60"] },
+      ],
+      dropNote: "Every order stays: order 4 ($60) is exposed with NULL user fields.",
     },
     full: {
-      useCase: "Use case: Bronze-to-Silver audit keeping zero dropped rows (4 rows)",
-      code: `SELECT u.id, u.name, o.amount
+      useCase: "Use case: Bronze-to-Silver audit keeping zero dropped rows",
+      bridgeTag: "ZERO DROPS",
+      rowCount: "4 ROWS",
+      userStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-kept", badge: "KEPT" },
+      ],
+      orderStates: [
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-match", badge: "MATCH" },
+        { state: "is-kept-purple", badge: "KEPT" },
+      ],
+      code: `SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 FULL OUTER JOIN orders o ON u.id = o.user_id;`,
-      output: "1·Ana ↔ $20 | 2·Ben ↔ $35 | 3·Cleo → NULL | NULL ← $60",
+      columns: ["u.id", "u.name", "o.user_id", "o.amount"],
+      rows: [
+        { cls: "res-match", cells: ["1", "Ana", "1", "$20"] },
+        { cls: "res-match", cells: ["2", "Ben", "2", "$35"] },
+        { cls: "res-amber", cells: ["3", "Cleo", null, null] },
+        { cls: "res-purple", cells: [null, null, "4", "$60"] },
+      ],
+      dropNote: "Preserves both unmatched users (Cleo -> NULL) and orphan orders (NULL <- $60).",
     },
     pyspark: {
       useCase: "Use case: Native Spark DataFrame left_anti join (production ETL)",
+      bridgeTag: "SPARK LEFT_ANTI",
+      rowCount: "1 ROW",
+      userStates: [
+        { state: "is-dropped", badge: "EXCLUDED" },
+        { state: "is-dropped", badge: "EXCLUDED" },
+        { state: "is-kept", badge: "ISOLATED" },
+      ],
+      orderStates: [
+        { state: "is-dropped", badge: "FILTERED" },
+        { state: "is-dropped", badge: "FILTERED" },
+        { state: "is-dropped", badge: "DROP" },
+      ],
       code: `missing_users_df = users_df.join(
     orders_df,
     users_df.id == orders_df.user_id,
     "left_anti",
 )`,
-      output: "ONLY: 3·Cleo  (distributed without creating extra NULL cols)",
+      columns: ["id", "name"],
+      rows: [{ cls: "res-amber", cells: ["3", "Cleo"] }],
+      dropNote: "Spark 'left_anti' keeps only unmatched left keys without adding right columns.",
     },
   };
 
@@ -78,28 +190,97 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
     }
   }
 
-  // Day 2 SQL & PySpark Tabs
+  // Day 2 SQL & PySpark Tabs + Visual Input/Output Tables
   const tabBtns = document.querySelectorAll(".tab-btn");
   const pgUseCase = document.getElementById("pg-usecase");
   const pgCode = document.getElementById("pg-code");
-  const pgOutput = document.getElementById("pg-output");
+  const pgUsersRows = document.getElementById("pg-users-rows");
+  const pgOrdersRows = document.getElementById("pg-orders-rows");
+  const pgBridgeTag = document.getElementById("pg-bridge-tag");
+  const pgRowCount = document.getElementById("pg-row-count");
+  const pgResultHead = document.getElementById("pg-result-head");
+  const pgResultBody = document.getElementById("pg-result-body");
+  const pgDropNote = document.getElementById("pg-drop-note");
   const copySqlBtn = document.getElementById("copy-sql-btn");
+
+  function renderMiniRows(container, sourceRows, states) {
+    if (!container) return;
+    container.replaceChildren(
+      ...sourceRows.map((item, idx) => {
+        const st = states[idx];
+        const rowEl = document.createElement("div");
+        rowEl.className = `mini-row ${st.state}`;
+        const val = document.createElement("span");
+        val.className = "row-val";
+        val.textContent = item.label;
+        const badge = document.createElement("span");
+        badge.className = "row-badge";
+        badge.textContent = st.badge;
+        rowEl.append(val, badge);
+        return rowEl;
+      }),
+    );
+  }
+
+  function renderResultTable(spec) {
+    if (!pgResultHead || !pgResultBody) return;
+    const trHead = document.createElement("tr");
+    spec.columns.forEach((col) => {
+      const th = document.createElement("th");
+      th.textContent = col;
+      trHead.appendChild(th);
+    });
+    pgResultHead.replaceChildren(trHead);
+
+    pgResultBody.replaceChildren(
+      ...spec.rows.map((r) => {
+        const tr = document.createElement("tr");
+        tr.className = r.cls;
+        r.cells.forEach((cell) => {
+          const td = document.createElement("td");
+          if (cell === null) {
+            const nullPill = document.createElement("span");
+            nullPill.className = "null-pill";
+            nullPill.textContent = "NULL";
+            td.appendChild(nullPill);
+          } else {
+            td.textContent = cell;
+          }
+          tr.appendChild(td);
+        });
+        return tr;
+      }),
+    );
+  }
+
+  function applyJoinView(joinKey) {
+    const spec = JOIN_EXAMPLES[joinKey];
+    if (!spec) return;
+    pgUseCase.textContent = spec.useCase;
+    pgCode.textContent = spec.code;
+    if (pgBridgeTag) pgBridgeTag.textContent = spec.bridgeTag;
+    if (pgRowCount) pgRowCount.textContent = spec.rowCount;
+    if (pgDropNote) pgDropNote.textContent = spec.dropNote;
+    renderMiniRows(pgUsersRows, SOURCE_USERS, spec.userStates);
+    renderMiniRows(pgOrdersRows, SOURCE_ORDERS, spec.orderStates);
+    renderResultTable(spec);
+  }
 
   tabBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const spec = JOIN_EXAMPLES[btn.dataset.join];
-      if (!spec) return;
+      const joinKey = btn.dataset.join;
+      if (!JOIN_EXAMPLES[joinKey]) return;
       tabBtns.forEach((b) => {
         b.classList.remove("active");
         b.setAttribute("aria-selected", "false");
       });
       btn.classList.add("active");
       btn.setAttribute("aria-selected", "true");
-      pgUseCase.textContent = spec.useCase;
-      pgCode.textContent = spec.code;
-      pgOutput.textContent = spec.output;
+      applyJoinView(joinKey);
     });
   });
+
+  applyJoinView("inner");
 
   if (copySqlBtn) {
     copySqlBtn.addEventListener("click", () => {
