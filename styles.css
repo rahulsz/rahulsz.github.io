@@ -1165,6 +1165,17 @@ body {
       font-size: 0.56rem;
       padding: 2px 5px;
     }
+
+    .result-table th,
+    .result-table td {
+      padding: 6px 6px;
+      font-size: 0.67rem;
+    }
+
+    .code-block {
+      font-size: 0.72rem;
+      padding: 10px;
+    }
   }
 
   .chalk-card {
