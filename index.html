@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -157,8 +157,8 @@
           </a>
         </div>
 
-        <div class="reels-layout">
-          <!-- Day 1 Card -->
+        <div class="reels-stack">
+          <!-- Day 1 Horizontal Roadmap Card -->
           <article class="chalk-card card-green reel-card">
             <div class="reel-header">
               <span class="pill pill-green">DAY 1 · 1/7</span>
@@ -169,7 +169,7 @@
             <h3 class="reel-title">Data Engineering Roadmap 2026</h3>
             <p class="reel-summary">Stop trying to learn 50 tools in parallel. Climb one station cleanly at a time:</p>
 
-            <ol class="station-list">
+            <ol class="station-list station-grid">
               <li><span class="dot dot-cyan"></span><strong>1. SQL Foundations</strong> — Joins, CTEs, Window Functions</li>
               <li><span class="dot dot-cyan"></span><strong>2. Python + APIs + Parquet</strong> — requests, pandas, boto3</li>
               <li><span class="dot dot-amber"></span><strong>3. Cloud Storage (S3)</strong> — Partitioning &amp; IAM</li>
@@ -181,7 +181,7 @@
             <a href="#starter-pack" class="card-footer-link">Grab full 7-step checklist above ↑</a>
           </article>
 
-          <!-- Day 2 Interactive SQL & PySpark Playground -->
+          <!-- Day 2 Full-Width Interactive SQL & PySpark Workbench -->
           <article class="chalk-card card-cyan reel-card reel-playground">
             <div class="reel-header">
               <span class="pill pill-cyan">DAY 2 · 2/7</span>
@@ -191,7 +191,7 @@
             </div>
             <h3 class="reel-title">5 SQL Joins Explained Slowly</h3>
             <p class="reel-summary">
-              Tap any join below to trace live row matches, dropped keys, <code>NULL</code> fills, and the exact output table:
+              Tap any join below to inspect matching keys, dropped rows, <code>NULL</code> fills, and the rendered output table side-by-side:
             </p>
 
             <div class="tab-bar" role="tablist" aria-label="SQL Join Patterns">
@@ -203,18 +203,36 @@
               <button class="tab-btn" role="tab" aria-selected="false" data-join="pyspark">PySpark</button>
             </div>
 
-            <!-- Interactive Left vs Right Input Tables -->
-            <div class="sql-inputs-grid" aria-label="Source tables users and orders">
+            <!-- Mobile Join Badge (shown cleanly above adjacent tables on <680px) -->
+            <div class="mobile-bridge-bar" aria-hidden="true">
+              <span class="bridge-key">ON u.id = o.user_id</span>
+              <span id="pg-bridge-tag-mobile" class="bridge-badge">MATCH ONLY</span>
+            </div>
+
+            <!-- Always-Adjacent Source Tables (users <-> orders) -->
+            <div class="sql-inputs-grid" aria-label="Adjacent source tables users and orders">
               <div class="mini-table">
                 <div class="mini-table-head">
                   <span class="mini-table-name">users</span>
                   <span class="mini-key">PK: id</span>
                 </div>
-                <div id="pg-users-rows" class="mini-rows"></div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead>
+                      <tr>
+                        <th>id</th>
+                        <th>name</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pg-users-rows"></tbody>
+                  </table>
+                </div>
               </div>
 
               <div class="join-bridge" aria-hidden="true">
                 <span class="bridge-key">u.id = o.user_id</span>
+                <svg id="pg-beams-svg" class="beams-svg" viewBox="0 0 160 120" preserveAspectRatio="none"></svg>
                 <span id="pg-bridge-tag" class="bridge-badge">MATCH ONLY</span>
               </div>
 
@@ -223,7 +241,18 @@
                   <span class="mini-table-name">orders</span>
                   <span class="mini-key">FK: user_id</span>
                 </div>
-                <div id="pg-orders-rows" class="mini-rows"></div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead>
+                      <tr>
+                        <th>user_id</th>
+                        <th>amount</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pg-orders-rows"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -232,23 +261,29 @@
                 <span id="pg-usecase" class="pg-usecase">Use case: Verified paid orders with active users</span>
                 <button type="button" id="copy-sql-btn" class="copy-chip">Copy Code</button>
               </div>
-              <pre class="code-block"><code id="pg-code">SELECT u.id, u.name, o.user_id, o.amount
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="pg-code">SELECT u.id, u.name, o.user_id, o.amount
 FROM users u
 INNER JOIN orders o ON u.id = o.user_id;</code></pre>
+                  <p id="pg-tip" class="interview-tip"></p>
+                </div>
 
-              <!-- Rendered SQL Output Result Table -->
-              <div class="result-panel">
-                <div class="result-head">
-                  <span class="output-label">OUTPUT RESULT TABLE</span>
-                  <span id="pg-row-count" class="row-count-pill">2 ROWS</span>
+                <!-- Rendered SQL Output Result Table -->
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span class="output-label">OUTPUT RESULT TABLE</span>
+                    <span id="pg-row-count" class="row-count-pill">2 ROWS</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table class="result-table" aria-live="polite">
+                      <thead id="pg-result-head"></thead>
+                      <tbody id="pg-result-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="pg-drop-note" class="drop-note"></p>
                 </div>
-                <div class="result-table-wrap">
-                  <table class="result-table" aria-live="polite">
-                    <thead id="pg-result-head"></thead>
-                    <tbody id="pg-result-body"></tbody>
-                  </table>
-                </div>
-                <p id="pg-drop-note" class="drop-note"></p>
               </div>
             </div>
           </article>
@@ -444,7 +479,7 @@ INNER JOIN orders o ON u.id = o.user_id;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="assets/site-config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

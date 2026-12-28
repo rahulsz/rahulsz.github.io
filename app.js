@@ -5,15 +5,15 @@
   };
 
   const SOURCE_USERS = [
-    { id: 1, label: "1 · Ana" },
-    { id: 2, label: "2 · Ben" },
-    { id: 3, label: "3 · Cleo" },
+    { id: "1", name: "Ana" },
+    { id: "2", name: "Ben" },
+    { id: "3", name: "Cleo" },
   ];
 
   const SOURCE_ORDERS = [
-    { uid: 1, label: "1 · $20" },
-    { uid: 2, label: "2 · $35" },
-    { uid: 4, label: "4 · $60" },
+    { uid: "1", amount: "$20" },
+    { uid: "2", amount: "$35" },
+    { uid: "4", amount: "$60" },
   ];
 
   const JOIN_EXAMPLES = {
@@ -40,6 +40,8 @@ INNER JOIN orders o ON u.id = o.user_id;`,
         { cls: "res-match", cells: ["2", "Ben", "2", "$35"] },
       ],
       dropNote: "Unmatched left (3·Cleo) and orphan order (4·$60) are dropped.",
+      beamMode: "inner",
+      tip: "Interview tip: Use INNER JOIN when reporting verified metrics like paid revenue from active accounts.",
     },
     left: {
       useCase: "Use case: Full customer master table even with 0 orders",
@@ -65,6 +67,8 @@ LEFT JOIN orders o ON u.id = o.user_id;`,
         { cls: "res-amber", cells: ["3", "Cleo", null, null] },
       ],
       dropNote: "Cleo stays with NULL order columns; orphan order (4·$60) is dropped.",
+      beamMode: "left",
+      tip: "Interview tip: Filter orders in the ON clause (not WHERE) if you only want to match recent orders without dropping users.",
     },
     anti: {
       useCase: "Use case: Isolate churned users & missing incremental keys",
@@ -87,6 +91,8 @@ WHERE o.user_id IS NULL;`,
       columns: ["u.id", "u.name", "o.user_id (filter)"],
       rows: [{ cls: "res-amber", cells: ["3", "Cleo", null] }],
       dropNote: "Matches 1 & 2 are filtered out by WHERE o.user_id IS NULL, keeping only Cleo.",
+      beamMode: "anti",
+      tip: "Senior SQL tip: Prefer LEFT ANTI (WHERE o.user_id IS NULL) over NOT IN (subquery), which silently returns 0 rows if any NULL exists.",
     },
     right: {
       useCase: "Use case: Audit orphan transactions missing user keys",
@@ -112,6 +118,8 @@ RIGHT JOIN orders o ON u.id = o.user_id;`,
         { cls: "res-purple", cells: [null, null, "4", "$60"] },
       ],
       dropNote: "Every order stays: order 4 ($60) is exposed with NULL user fields.",
+      beamMode: "right",
+      tip: "DE audit tip: Most pipelines swap table order and use LEFT JOIN for readability, reserving RIGHT JOIN for quick orphan key checks.",
     },
     full: {
       useCase: "Use case: Bronze-to-Silver audit keeping zero dropped rows",
@@ -138,6 +146,8 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
         { cls: "res-purple", cells: [null, null, "4", "$60"] },
       ],
       dropNote: "Preserves both unmatched users (Cleo -> NULL) and orphan orders (NULL <- $60).",
+      beamMode: "full",
+      tip: "Bronze -> Silver tip: Pair FULL OUTER JOIN with COALESCE(u.id, o.user_id) during source-to-target reconciliation.",
     },
     pyspark: {
       useCase: "Use case: Native Spark DataFrame left_anti join (production ETL)",
@@ -161,6 +171,8 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
       columns: ["id", "name"],
       rows: [{ cls: "res-amber", cells: ["3", "Cleo"] }],
       dropNote: "Spark 'left_anti' keeps only unmatched left keys without adding right columns.",
+      beamMode: "anti",
+      tip: "PySpark tip: 'left_anti' short-circuits duplicate right-side keys and runs cleaner than manually writing filter(col('right_id').isNull()).",
     },
   };
 
@@ -197,29 +209,80 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
   const pgUsersRows = document.getElementById("pg-users-rows");
   const pgOrdersRows = document.getElementById("pg-orders-rows");
   const pgBridgeTag = document.getElementById("pg-bridge-tag");
+  const pgBridgeTagMobile = document.getElementById("pg-bridge-tag-mobile");
+  const pgBeamsSvg = document.getElementById("pg-beams-svg");
+  const pgTip = document.getElementById("pg-tip");
   const pgRowCount = document.getElementById("pg-row-count");
   const pgResultHead = document.getElementById("pg-result-head");
   const pgResultBody = document.getElementById("pg-result-body");
   const pgDropNote = document.getElementById("pg-drop-note");
   const copySqlBtn = document.getElementById("copy-sql-btn");
 
-  function renderMiniRows(container, sourceRows, states) {
-    if (!container) return;
-    container.replaceChildren(
-      ...sourceRows.map((item, idx) => {
+  function renderInputRows(tbody, cols, states) {
+    if (!tbody) return;
+    tbody.replaceChildren(
+      ...cols.map((rowData, idx) => {
         const st = states[idx];
-        const rowEl = document.createElement("div");
-        rowEl.className = `mini-row ${st.state}`;
-        const val = document.createElement("span");
-        val.className = "row-val";
-        val.textContent = item.label;
+        const tr = document.createElement("tr");
+        tr.className = st.state;
+
+        const td1 = document.createElement("td");
+        td1.textContent = rowData.c1;
+        const td2 = document.createElement("td");
+        td2.textContent = rowData.c2;
+        const td3 = document.createElement("td");
+        td3.className = "col-status";
+
         const badge = document.createElement("span");
         badge.className = "row-badge";
         badge.textContent = st.badge;
-        rowEl.append(val, badge);
-        return rowEl;
+        td3.appendChild(badge);
+
+        tr.append(td1, td2, td3);
+        return tr;
       }),
     );
+  }
+
+  function renderBeams(mode) {
+    if (!pgBeamsSvg) return;
+    const isAnti = mode === "anti";
+    const row12Stroke = isAnti ? "#EF4444" : "#22C55E";
+    const row12Opacity = isAnti ? 0.35 : 0.95;
+
+    let row3Markup = `<line x1="6" y1="98" x2="154" y2="98" stroke="#475569" stroke-width="2" stroke-dasharray="4 6" opacity="0.45" />`;
+    if (mode === "left" || isAnti) {
+      row3Markup = `
+        <line x1="6" y1="98" x2="54" y2="98" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="4 4" />
+        <rect x="54" y="86" width="52" height="24" rx="6" fill="#451A03" stroke="#F59E0B" stroke-width="1.5" />
+        <text x="80" y="102" text-anchor="middle" fill="#FDE047" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">NULL</text>
+        <line x1="106" y1="98" x2="154" y2="98" stroke="#EF4444" stroke-width="2" stroke-dasharray="4 6" opacity="0.35" />
+      `;
+    } else if (mode === "right") {
+      row3Markup = `
+        <line x1="6" y1="98" x2="54" y2="98" stroke="#EF4444" stroke-width="2" stroke-dasharray="4 6" opacity="0.35" />
+        <rect x="54" y="86" width="52" height="24" rx="6" fill="#2E1065" stroke="#C084FC" stroke-width="1.5" />
+        <text x="80" y="102" text-anchor="middle" fill="#E9D5FF" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">NULL</text>
+        <line x1="106" y1="98" x2="154" y2="98" stroke="#C084FC" stroke-width="2.5" stroke-dasharray="4 4" />
+      `;
+    } else if (mode === "full") {
+      row3Markup = `
+        <line x1="6" y1="88" x2="52" y2="88" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="4 4" />
+        <rect x="52" y="76" width="46" height="20" rx="5" fill="#451A03" stroke="#F59E0B" stroke-width="1.4" />
+        <text x="75" y="90" text-anchor="middle" fill="#FDE047" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">NULL</text>
+        <line x1="108" y1="108" x2="154" y2="108" stroke="#C084FC" stroke-width="2.5" stroke-dasharray="4 4" />
+        <rect x="62" y="98" width="46" height="20" rx="5" fill="#2E1065" stroke="#C084FC" stroke-width="1.4" />
+        <text x="85" y="112" text-anchor="middle" fill="#E9D5FF" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">NULL</text>
+      `;
+    }
+
+    pgBeamsSvg.innerHTML = `
+      <line x1="6" y1="22" x2="154" y2="22" stroke="${row12Stroke}" stroke-width="3" stroke-dasharray="6 5" opacity="${row12Opacity}" />
+      ${isAnti ? "" : '<circle cx="80" cy="22" r="4.5" fill="#4ADE80" />'}
+      <line x1="6" y1="60" x2="154" y2="60" stroke="${row12Stroke}" stroke-width="3" stroke-dasharray="6 5" opacity="${row12Opacity}" />
+      ${isAnti ? "" : '<circle cx="80" cy="60" r="4.5" fill="#4ADE80" />'}
+      ${row3Markup}
+    `;
   }
 
   function renderResultTable(spec) {
@@ -259,10 +322,21 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
     pgUseCase.textContent = spec.useCase;
     pgCode.textContent = spec.code;
     if (pgBridgeTag) pgBridgeTag.textContent = spec.bridgeTag;
+    if (pgBridgeTagMobile) pgBridgeTagMobile.textContent = spec.bridgeTag;
     if (pgRowCount) pgRowCount.textContent = spec.rowCount;
     if (pgDropNote) pgDropNote.textContent = spec.dropNote;
-    renderMiniRows(pgUsersRows, SOURCE_USERS, spec.userStates);
-    renderMiniRows(pgOrdersRows, SOURCE_ORDERS, spec.orderStates);
+    if (pgTip) pgTip.textContent = spec.tip || "";
+    renderInputRows(
+      pgUsersRows,
+      SOURCE_USERS.map((u) => ({ c1: u.id, c2: u.name })),
+      spec.userStates,
+    );
+    renderInputRows(
+      pgOrdersRows,
+      SOURCE_ORDERS.map((o) => ({ c1: o.uid, c2: o.amount })),
+      spec.orderStates,
+    );
+    renderBeams(spec.beamMode);
     renderResultTable(spec);
   }
 
