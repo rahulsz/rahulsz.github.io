@@ -436,9 +436,16 @@ body {
   align-items: center;
   gap: 6px;
   text-decoration: none;
-  color: var(--muted);
+  color: #cbd5e1;
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  font-weight: 600;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.cover-thumb-wrap:hover {
+  transform: translateY(-2px);
+  color: var(--cyan);
 }
 
 .cover-thumb {
@@ -449,6 +456,16 @@ body {
   border-radius: 12px;
   border: 1.5px solid var(--border);
   background: #000000;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cover-thumb-wrap:hover .cover-thumb {
+  border-color: var(--cyan);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+}
+
+.reel-card {
+  scroll-margin-top: 86px;
 }
 
 /* Forms */
