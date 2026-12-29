@@ -913,14 +913,6 @@ body {
   background: rgba(127, 29, 29, 0.22);
 }
 
-.pill-warn {
-  background: var(--amber);
-}
-
-.pill-danger {
-  background: #ef4444;
-  color: #ffffff;
-}
 
 .pg-bottom-grid {
   display: grid;
@@ -974,6 +966,17 @@ body {
   background: var(--green);
   border-radius: 999px;
   padding: 2px 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.row-count-pill.pill-warn {
+  background: var(--amber);
+}
+
+.row-count-pill.pill-danger {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 .result-table-wrap {
@@ -1211,8 +1214,13 @@ body {
 
     .result-table th,
     .result-table td {
-      padding: 6px 6px;
-      font-size: 0.67rem;
+      padding: 6px 4px;
+      font-size: 0.63rem;
+    }
+
+    .row-count-pill {
+      font-size: 0.64rem;
+      padding: 2px 8px;
     }
 
     .cover-thumb-wrap {
