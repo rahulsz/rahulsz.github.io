@@ -1074,7 +1074,12 @@ body {
 }
 
 /* Projects & Advising */
-.projects-grid,
+.projects-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+}
+
 .advising-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
