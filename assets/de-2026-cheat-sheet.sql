@@ -49,3 +49,31 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;
 
 -- PySpark equivalent for #3 LEFT ANTI JOIN:
 -- missing_users_df = users_df.join(orders_df, users_df.id == orders_df.user_id, "left_anti")
+
+-- ============================================================================
+-- @rahul.lakehouse | Day 3 Companion: DELETE vs TRUNCATE vs DROP
+-- ============================================================================
+
+CREATE TEMP TABLE orders_stage (
+  id INT,
+  name VARCHAR(50),
+  amount INT
+);
+
+INSERT INTO orders_stage VALUES
+  (1, 'Ana', 20),
+  (2, 'Ben', 35),
+  (3, 'Cleo', 60),
+  (4, 'Dan', 90);
+
+-- 1. DELETE (DML): removes filtered rows one by one + keeps undo log
+BEGIN;
+DELETE FROM orders_stage WHERE id = 2;
+-- ROLLBACK; -- restores Ben cleanly!
+COMMIT;
+
+-- 2. TRUNCATE (DDL): wipes ALL rows instantly, keeps empty table schema intact
+TRUNCATE TABLE orders_stage;
+
+-- 3. DROP (DDL): destroys both data AND table schema definition
+-- DROP TABLE orders_stage;

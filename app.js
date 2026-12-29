@@ -362,6 +362,258 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
     });
   }
 
+  // Day 3: DELETE vs TRUNCATE vs DROP Workbench
+  const D3_STAGE_ROWS = [
+    { c1: "1", c2: "Ana" },
+    { c1: "2", c2: "Ben" },
+    { c1: "3", c2: "Cleo" },
+    { c1: "4", c2: "Dan" },
+  ];
+
+  const D3_MODES = {
+    delete: {
+      bridge: "DML · LOGGED",
+      afterCount: "3 rows left",
+      schemaPill: "SCHEMA KEPT ✓",
+      schemaClass: "row-count-pill",
+      useCase: "DE Use Case: Surgically remove bad rows with ROLLBACK safety",
+      code: `DELETE FROM orders_stage
+WHERE id = 2;
+
+-- Recoverable before commit:
+ROLLBACK;`,
+      tip: "Interview tip: DELETE writes row-level undo logs, making it slower on huge tables but recoverable with ROLLBACK.",
+      beforeStates: [
+        { state: "is-match", badge: "KEEP" },
+        { state: "is-dropped", badge: "TARGET" },
+        { state: "is-match", badge: "KEEP" },
+        { state: "is-match", badge: "KEEP" },
+      ],
+      afterRows: [
+        { c1: "1", c2: "Ana", state: "is-match", badge: "KEPT" },
+        { c1: "3", c2: "Cleo", state: "is-match", badge: "KEPT" },
+        { c1: "4", c2: "Dan", state: "is-match", badge: "KEPT" },
+      ],
+      afterShell: null,
+      resultLabel: "EXECUTION FACTS",
+      resultCols: ["Property", "DELETE Behavior"],
+      resultRows: [
+        { cls: "res-match", cells: ["Type", "DML (Row-by-Row)"] },
+        { cls: "res-match", cells: ["WHERE Clause", "YES (Filters id = 2)"] },
+        { cls: "res-match", cells: ["Schema Kept?", "YES (Columns stay)"] },
+        { cls: "res-match", cells: ["ROLLBACK?", "YES (From Tx Log)"] },
+      ],
+      note: "Only row (2 · Ben) is removed; remaining 3 rows and table schema stay untouched.",
+    },
+    truncate: {
+      bridge: "DDL · INSTANT",
+      afterCount: "0 rows · empty",
+      schemaPill: "SCHEMA KEPT ✓",
+      schemaClass: "row-count-pill pill-warn",
+      useCase: "DE Use Case: Fast wipe of daily Bronze/Silver staging tables before reload",
+      code: `TRUNCATE TABLE orders_stage;
+
+-- Fast batch reload ready:
+INSERT INTO orders_stage ...;`,
+      tip: "Staging tip: TRUNCATE deallocates data pages in milliseconds instead of logging every row deletion.",
+      beforeStates: [
+        { state: "is-dropped", badge: "WIPE" },
+        { state: "is-dropped", badge: "WIPE" },
+        { state: "is-dropped", badge: "WIPE" },
+        { state: "is-dropped", badge: "WIPE" },
+      ],
+      afterRows: null,
+      afterShell: {
+        destroyed: false,
+        title: "0 Rows Left",
+        sub: "Empty Schema Intact ✓ Columns & constraints ready for INSERT.",
+      },
+      resultLabel: "EXECUTION FACTS",
+      resultCols: ["Property", "TRUNCATE Behavior"],
+      resultRows: [
+        { cls: "res-match", cells: ["Type", "DDL (Page Wipe)"] },
+        { cls: "res-amber", cells: ["WHERE Clause", "NO (Wipes all rows)"] },
+        { cls: "res-match", cells: ["Schema Kept?", "YES (Empty shell stays)"] },
+        { cls: "res-amber", cells: ["Identity/Auto-Inc", "Resets in most SQL engines"] },
+      ],
+      note: "All rows are wiped cleanly while orders_stage definition, indexes, and permissions stay ready.",
+    },
+    drop: {
+      bridge: "DDL · DESTROYED",
+      afterCount: "NO TABLE",
+      schemaPill: "SCHEMA GONE ✕",
+      schemaClass: "row-count-pill pill-danger",
+      useCase: "DE Use Case: Retire deprecated temporary or legacy tables permanently",
+      code: `DROP TABLE orders_stage;
+
+-- Query fails until recreated:
+-- Table does not exist`,
+      tip: "Safety tip: Check downstream BI views, Databricks/Glue Catalog references, and Airflow DAGs before running DROP.",
+      beforeStates: [
+        { state: "is-dropped", badge: "GONE" },
+        { state: "is-dropped", badge: "GONE" },
+        { state: "is-dropped", badge: "GONE" },
+        { state: "is-dropped", badge: "GONE" },
+      ],
+      afterRows: null,
+      afterShell: {
+        destroyed: true,
+        title: "ERROR: No Such Table",
+        sub: "Data + schema + grants deleted. Re-run CREATE TABLE required.",
+      },
+      resultLabel: "EXECUTION FACTS",
+      resultCols: ["Property", "DROP Behavior"],
+      resultRows: [
+        { cls: "res-purple", cells: ["Type", "DDL (Destructive)"] },
+        { cls: "res-purple", cells: ["WHERE Clause", "N/A (Whole table)"] },
+        { cls: "res-purple", cells: ["Schema Kept?", "NO (Definition deleted)"] },
+        { cls: "res-purple", cells: ["To Use Again", "Must run CREATE TABLE"] },
+      ],
+      note: "Removes both data pages and table metadata from the database catalog.",
+    },
+    compare: {
+      bridge: "3-WAY MATRIX",
+      afterCount: "Side-by-Side",
+      schemaPill: "SAVE THIS RULE",
+      schemaClass: "row-count-pill pill-warn",
+      useCase: "Production decision rule: DELETE = rows · TRUNCATE = wipe · DROP = destroy",
+      code: `-- 1. Surgical row fix:
+DELETE FROM orders_stage WHERE id = 2;
+-- 2. Staging table reload:
+TRUNCATE TABLE orders_stage;
+-- 3. Decommission legacy table:
+DROP TABLE orders_stage;`,
+      tip: "Interview golden rule: Always clarify whether ROLLBACK and WHERE filtering are needed (DELETE) vs full staging reload (TRUNCATE).",
+      beforeStates: [
+        { state: "is-match", badge: "KEEP" },
+        { state: "is-dropped", badge: "DEL id=2" },
+        { state: "is-match", badge: "KEEP" },
+        { state: "is-match", badge: "KEEP" },
+      ],
+      afterRows: [
+        { c1: "1", c2: "Ana", state: "is-match", badge: "DEL:KEPT" },
+        { c1: "-", c2: "(0 rows)", state: "is-kept", badge: "TRUNCATE" },
+        { c1: "×", c2: "No Table", state: "is-dropped", badge: "DROP" },
+      ],
+      afterShell: null,
+      resultLabel: "SIDE-BY-SIDE COMPARISON",
+      resultCols: ["Rule", "DELETE", "TRUNCATE", "DROP"],
+      resultRows: [
+        { cls: "res-match", cells: ["Type", "DML", "DDL", "DDL"] },
+        { cls: "res-match", cells: ["WHERE?", "YES", "NO", "N/A"] },
+        { cls: "res-amber", cells: ["Speed", "Row-by-row", "Instant", "Instant"] },
+        { cls: "res-purple", cells: ["Schema?", "Kept", "Kept", "Gone"] },
+      ],
+      note: "Bookmark Day 3: Never run DROP or TRUNCATE when you only meant a filtered DELETE.",
+    },
+  };
+
+  const d3TabBtns = document.querySelectorAll("[data-d3]");
+  const d3BeforeRows = document.getElementById("d3-before-rows");
+  const d3AfterTable = document.getElementById("d3-after-table");
+  const d3AfterRows = document.getElementById("d3-after-rows");
+  const d3AfterShell = document.getElementById("d3-after-shell");
+  const d3BridgeTag = document.getElementById("d3-bridge-tag");
+  const d3BridgeMobile = document.getElementById("d3-bridge-tag-mobile");
+  const d3AfterCount = document.getElementById("d3-after-count");
+  const d3UseCase = document.getElementById("d3-usecase");
+  const d3Code = document.getElementById("d3-code");
+  const d3Tip = document.getElementById("d3-tip");
+  const d3ResultLabel = document.getElementById("d3-result-label");
+  const d3SchemaPill = document.getElementById("d3-schema-pill");
+  const d3ResultHead = document.getElementById("d3-result-head");
+  const d3ResultBody = document.getElementById("d3-result-body");
+  const d3DropNote = document.getElementById("d3-drop-note");
+  const d3CopyBtn = document.getElementById("d3-copy-btn");
+
+  function applyDay3View(key) {
+    const spec = D3_MODES[key];
+    if (!spec || !d3Code) return;
+
+    if (d3BridgeTag) d3BridgeTag.textContent = spec.bridge;
+    if (d3BridgeMobile) d3BridgeMobile.textContent = spec.bridge;
+    if (d3AfterCount) d3AfterCount.textContent = spec.afterCount;
+    if (d3UseCase) d3UseCase.textContent = spec.useCase;
+    d3Code.textContent = spec.code;
+    if (d3Tip) d3Tip.textContent = spec.tip;
+    if (d3ResultLabel) d3ResultLabel.textContent = spec.resultLabel;
+    if (d3SchemaPill) {
+      d3SchemaPill.textContent = spec.schemaPill;
+      d3SchemaPill.className = spec.schemaClass;
+    }
+    if (d3DropNote) d3DropNote.textContent = spec.note;
+
+    renderInputRows(d3BeforeRows, D3_STAGE_ROWS, spec.beforeStates);
+
+    if (spec.afterRows && d3AfterTable && d3AfterRows && d3AfterShell) {
+      d3AfterTable.hidden = false;
+      d3AfterShell.hidden = true;
+      renderInputRows(
+        d3AfterRows,
+        spec.afterRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+        spec.afterRows.map((r) => ({ state: r.state, badge: r.badge })),
+      );
+    } else if (spec.afterShell && d3AfterTable && d3AfterShell) {
+      d3AfterTable.hidden = true;
+      d3AfterShell.hidden = false;
+      d3AfterShell.className = `d3-empty-state${spec.afterShell.destroyed ? " is-destroyed" : ""}`;
+      d3AfterShell.innerHTML = "";
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = spec.afterShell.title;
+      const brEl = document.createElement("br");
+      const subEl = document.createElement("span");
+      subEl.textContent = spec.afterShell.sub;
+      d3AfterShell.append(titleEl, brEl, subEl);
+    }
+
+    if (d3ResultHead && d3ResultBody) {
+      const trHead = document.createElement("tr");
+      spec.resultCols.forEach((col) => {
+        const th = document.createElement("th");
+        th.textContent = col;
+        trHead.appendChild(th);
+      });
+      d3ResultHead.replaceChildren(trHead);
+
+      d3ResultBody.replaceChildren(
+        ...spec.resultRows.map((r) => {
+          const tr = document.createElement("tr");
+          tr.className = r.cls;
+          r.cells.forEach((val) => {
+            const td = document.createElement("td");
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          return tr;
+        }),
+      );
+    }
+  }
+
+  d3TabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.d3;
+      if (!D3_MODES[k]) return;
+      d3TabBtns.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      applyDay3View(k);
+    });
+  });
+
+  if (d3TabBtns.length > 0) {
+    applyDay3View("delete");
+  }
+
+  if (d3CopyBtn && d3Code) {
+    d3CopyBtn.addEventListener("click", () => {
+      copyText(d3Code.textContent || "", d3CopyBtn, "Copy Code");
+    });
+  }
+
   // Hero Starter Pack Lead Magnet Form
   const leadForm = document.getElementById("lead-magnet-form");
   const leadStatus = document.getElementById("lead-form-status");

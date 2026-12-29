@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -87,18 +87,22 @@
 
           <h2 id="pack-heading" class="card-title">Get the 2026 DE Visual Cheat-Sheet Pack</h2>
           <p class="card-desc">
-            Includes the Day 1 Coaster Roadmap, runnable Day 2 SQL Joins script (<code>INNER</code>, <code>LEFT</code>,
-            <code>LEFT ANTI</code>, <code>RIGHT</code>, <code>FULL</code>), and PySpark snippet sheet.
+            Includes the Day 1 Coaster Roadmap, runnable Day 2 SQL Joins (<code>INNER</code>, <code>LEFT</code>,
+            <code>LEFT ANTI</code>, <code>RIGHT</code>, <code>FULL</code>), and Day 3 <code>DELETE / TRUNCATE / DROP</code> scripts.
           </p>
 
-          <div class="cover-mini-pair">
+          <div class="cover-mini-trio">
             <a href="#day-1-card" class="cover-thumb-wrap" title="Explore Day 1 Data Engineering Roadmap 2026">
               <img src="assets/day-01-roadmap.png" alt="Day 1 Data Engineering Roadmap 2026 Cover" class="cover-thumb" loading="eager" />
               <span>Day 1 Roadmap ↓</span>
             </a>
             <a href="#day-2-card" class="cover-thumb-wrap" title="Open Day 2 Interactive SQL Joins Lab">
               <img src="assets/day-02-sql-joins.png" alt="Day 2 5 SQL Joins Explained Slowly Cover" class="cover-thumb" loading="eager" />
-              <span>Day 2 SQL Lab ↓</span>
+              <span>Day 2 Joins ↓</span>
+            </a>
+            <a href="#day-3-card" class="cover-thumb-wrap" title="Open Day 3 DELETE vs TRUNCATE vs DROP Lab">
+              <img src="assets/day-03-delete-truncate-drop.png" alt="Day 3 DELETE vs TRUNCATE vs DROP Cover" class="cover-thumb" loading="eager" />
+              <span>Day 3 DDL/DML ↓</span>
             </a>
           </div>
 
@@ -287,12 +291,119 @@ INNER JOIN orders o ON u.id = o.user_id;</code></pre>
               </div>
             </div>
           </article>
+
+          <!-- Day 3 Full-Width Interactive DELETE vs TRUNCATE vs DROP Workbench -->
+          <article id="day-3-card" class="chalk-card card-amber reel-card reel-playground">
+            <div class="reel-header">
+              <span class="pill pill-amber">DAY 3 · 3/7</span>
+              <a href="https://www.instagram.com/rahul.lakehouse/reel/DhhDTpThSjg/" target="_blank" rel="noopener" class="mono-link">
+                Watch Reel ↗
+              </a>
+            </div>
+            <h3 class="reel-title">DELETE vs TRUNCATE vs DROP in SQL</h3>
+            <p class="reel-summary">
+              Tap any command below to trace <code>orders_stage</code> before and after execution, schema survival, and rollback safety:
+            </p>
+
+            <div class="tab-bar" role="tablist" aria-label="SQL Mutation Commands">
+              <button class="tab-btn active" role="tab" aria-selected="true" data-d3="delete">1. DELETE (DML)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d3="truncate">2. TRUNCATE (DDL)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d3="drop">3. DROP (DDL)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d3="compare">Compare All 3</button>
+            </div>
+
+            <!-- Mobile State Badge -->
+            <div class="mobile-bridge-bar" aria-hidden="true">
+              <span class="bridge-key">orders_stage</span>
+              <span id="d3-bridge-tag-mobile" class="bridge-badge">DML · ROLLBACK OK</span>
+            </div>
+
+            <!-- Always-Adjacent BEFORE vs AFTER Tables -->
+            <div class="sql-inputs-grid" aria-label="orders_stage before and after execution">
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span class="mini-table-name">BEFORE</span>
+                  <span class="mini-key">4 rows</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead>
+                      <tr>
+                        <th>id</th>
+                        <th>user</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="d3-before-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="join-bridge" aria-hidden="true">
+                <span class="bridge-key">RUN SQL</span>
+                <span class="bridge-arrow">━━▶</span>
+                <span id="d3-bridge-tag" class="bridge-badge">DML · LOGGED</span>
+              </div>
+
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span class="mini-table-name">AFTER</span>
+                  <span id="d3-after-count" class="mini-key">3 rows left</span>
+                </div>
+                <div id="d3-after-wrap" class="mini-sql-wrap">
+                  <table id="d3-after-table" class="mini-sql-table">
+                    <thead>
+                      <tr>
+                        <th>id</th>
+                        <th>user</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="d3-after-rows"></tbody>
+                  </table>
+                  <div id="d3-after-shell" class="d3-empty-state" hidden></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="playground-box playground-amber">
+              <div class="pg-meta">
+                <span id="d3-usecase" class="pg-usecase pg-usecase-amber">DE Use Case: Surgically remove bad rows with ROLLBACK safety</span>
+                <button type="button" id="d3-copy-btn" class="copy-chip">Copy Code</button>
+              </div>
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="d3-code">DELETE FROM orders_stage
+WHERE id = 2;
+
+-- Undo if needed:
+ROLLBACK;</code></pre>
+                  <p id="d3-tip" class="interview-tip tip-amber"></p>
+                </div>
+
+                <!-- Execution Facts / Side-by-Side Matrix -->
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span id="d3-result-label" class="output-label">EXECUTION FACTS</span>
+                    <span id="d3-schema-pill" class="row-count-pill">SCHEMA KEPT ✓</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table class="result-table" aria-live="polite">
+                      <thead id="d3-result-head"></thead>
+                      <tbody id="d3-result-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="d3-drop-note" class="drop-note"></p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
-        <!-- Upcoming Days 3-7 Series Queue -->
+        <!-- Upcoming Days 4-7 Series Queue -->
         <div class="upcoming-strip" aria-label="Upcoming Reels in the 7-Day Series">
           <span class="upcoming-head">DROPPING NEXT:</span>
-          <span class="upcoming-pill">Day 3 · DELETE vs TRUNCATE vs DROP</span>
           <span class="upcoming-pill">Day 4 · WHERE vs HAVING</span>
           <span class="upcoming-pill">Day 5 · Python 4 Core Libraries</span>
           <span class="upcoming-pill">Day 6 · PySpark Partition &amp; Shuffle</span>
@@ -479,7 +590,7 @@ INNER JOIN orders o ON u.id = o.user_id;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="assets/site-config.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

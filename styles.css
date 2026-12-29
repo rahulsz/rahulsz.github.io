@@ -423,10 +423,10 @@ body {
 }
 
 /* Cover Previews */
-.cover-mini-pair {
+.cover-mini-trio {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
@@ -879,6 +879,49 @@ body {
   white-space: nowrap;
 }
 
+.bridge-arrow {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.playground-amber {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.pg-usecase-amber {
+  color: #fcd34d;
+}
+
+.tip-amber {
+  background: rgba(245, 158, 11, 0.08);
+  border-left-color: var(--amber);
+}
+
+.d3-empty-state {
+  padding: 20px 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #7dd3fc;
+}
+
+.d3-empty-state.is-destroyed {
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.22);
+}
+
+.pill-warn {
+  background: var(--amber);
+}
+
+.pill-danger {
+  background: #ef4444;
+  color: #ffffff;
+}
+
 .pg-bottom-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
@@ -1170,6 +1213,10 @@ body {
     .result-table td {
       padding: 6px 6px;
       font-size: 0.67rem;
+    }
+
+    .cover-thumb-wrap {
+      font-size: 0.66rem;
     }
 
     .code-block {
