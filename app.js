@@ -203,7 +203,7 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
   }
 
   // Day 2 SQL & PySpark Tabs + Visual Input/Output Tables
-  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabBtns = document.querySelectorAll("[data-join]");
   const pgUseCase = document.getElementById("pg-usecase");
   const pgCode = document.getElementById("pg-code");
   const pgUsersRows = document.getElementById("pg-users-rows");
@@ -285,35 +285,39 @@ FULL OUTER JOIN orders o ON u.id = o.user_id;`,
     `;
   }
 
-  function renderResultTable(spec) {
-    if (!pgResultHead || !pgResultBody) return;
+  function renderMatrixTable(headEl, bodyEl, cols, rows) {
+    if (!headEl || !bodyEl) return;
     const trHead = document.createElement("tr");
-    spec.columns.forEach((col) => {
+    cols.forEach((col) => {
       const th = document.createElement("th");
       th.textContent = col;
       trHead.appendChild(th);
     });
-    pgResultHead.replaceChildren(trHead);
+    headEl.replaceChildren(trHead);
 
-    pgResultBody.replaceChildren(
-      ...spec.rows.map((r) => {
+    bodyEl.replaceChildren(
+      ...rows.map((r) => {
         const tr = document.createElement("tr");
         tr.className = r.cls;
-        r.cells.forEach((cell) => {
+        r.cells.forEach((val) => {
           const td = document.createElement("td");
-          if (cell === null) {
+          if (val === null) {
             const nullPill = document.createElement("span");
             nullPill.className = "null-pill";
             nullPill.textContent = "NULL";
             td.appendChild(nullPill);
           } else {
-            td.textContent = cell;
+            td.textContent = val;
           }
           tr.appendChild(td);
         });
         return tr;
       }),
     );
+  }
+
+  function renderResultTable(spec) {
+    renderMatrixTable(pgResultHead, pgResultBody, spec.columns, spec.rows);
   }
 
   function applyJoinView(joinKey) {
@@ -566,28 +570,7 @@ DROP TABLE orders_stage;`,
       d3AfterShell.append(titleEl, brEl, subEl);
     }
 
-    if (d3ResultHead && d3ResultBody) {
-      const trHead = document.createElement("tr");
-      spec.resultCols.forEach((col) => {
-        const th = document.createElement("th");
-        th.textContent = col;
-        trHead.appendChild(th);
-      });
-      d3ResultHead.replaceChildren(trHead);
-
-      d3ResultBody.replaceChildren(
-        ...spec.resultRows.map((r) => {
-          const tr = document.createElement("tr");
-          tr.className = r.cls;
-          r.cells.forEach((val) => {
-            const td = document.createElement("td");
-            td.textContent = val;
-            tr.appendChild(td);
-          });
-          return tr;
-        }),
-      );
-    }
+    renderMatrixTable(d3ResultHead, d3ResultBody, spec.resultCols, spec.resultRows);
   }
 
   d3TabBtns.forEach((btn) => {
@@ -611,6 +594,227 @@ DROP TABLE orders_stage;`,
   if (d3CopyBtn && d3Code) {
     d3CopyBtn.addEventListener("click", () => {
       copyText(d3Code.textContent || "", d3CopyBtn, "Copy Code");
+    });
+  }
+
+  // Day 4: WHERE vs HAVING Execution Order Workbench
+  const D4_RAW_ROWS = [
+    { c1: "1", c2: "IN" },
+    { c1: "2", c2: "UK" },
+    { c1: "3", c2: "IN" },
+    { c1: "4", c2: "CA" },
+    { c1: "5", c2: "IN" },
+    { c1: "6", c2: "IN" },
+  ];
+
+  const D4_MODES = {
+    where: {
+      bridge: "BEFORE GROUP BY",
+      leftTitle: "RAW ROWS",
+      leftKey: "6 rows",
+      leftCols: ["id", "cty"],
+      leftStates: [
+        { state: "is-match", badge: "PASS" },
+        { state: "is-dropped", badge: "DROP" },
+        { state: "is-match", badge: "PASS" },
+        { state: "is-dropped", badge: "DROP" },
+        { state: "is-match", badge: "PASS" },
+        { state: "is-match", badge: "PASS" },
+      ],
+      rightTitle: "CLEAN ROWS",
+      rightKey: "4 passed",
+      rightCols: ["cty", "val"],
+      rightRows: [
+        { c1: "IN", c2: "$20", state: "is-match", badge: "KEEP" },
+        { c1: "IN", c2: "$45", state: "is-match", badge: "KEEP" },
+        { c1: "IN", c2: "$50", state: "is-match", badge: "KEEP" },
+        { c1: "IN", c2: "$30", state: "is-match", badge: "KEEP" },
+      ],
+      perfPill: "99% LESS SCAN",
+      perfClass: "row-count-pill",
+      useCase: "Production rule: Filter row columns in WHERE BEFORE grouping",
+      code: `SELECT country, COUNT(*) AS orders
+FROM orders
+WHERE country = 'IN'
+GROUP BY country;`,
+      tip: "Partition pruning tip: In Parquet/Delta/Athena, WHERE country = 'IN' skips irrelevant partition folders before reading a single byte.",
+      resultLabel: "GATE 1 FACTS",
+      resultCols: ["Property", "WHERE Behavior"],
+      resultRows: [
+        { cls: "res-match", cells: ["Runs When", "BEFORE GROUP BY"] },
+        { cls: "res-match", cells: ["Scope", "Individual Rows"] },
+        { cls: "res-match", cells: ["Scan Speed", "80K rows (0.3s)"] },
+        { cls: "res-match", cells: ["Aggregates?", "NO (No SUM/COUNT)"] },
+      ],
+      note: "UK & CA rows drop immediately before memory buckets or shuffles form.",
+    },
+    having: {
+      bridge: "AFTER GROUP BY",
+      leftTitle: "GROUP BUCKETS",
+      leftKey: "3 groups",
+      leftCols: ["cty", "cnt"],
+      leftRows: [
+        { c1: "IN", c2: "8", state: "is-match", badge: ">5✓" },
+        { c1: "CA", c2: "4", state: "is-dropped", badge: "<=5" },
+        { c1: "UK", c2: "2", state: "is-dropped", badge: "<=5" },
+      ],
+      rightTitle: "OUTPUT",
+      rightKey: "1 bucket",
+      rightCols: ["cty", "sum"],
+      rightRows: [{ c1: "IN", c2: "$390", state: "is-match", badge: "KEPT" }],
+      perfPill: "TOTALS ONLY ✓",
+      perfClass: "row-count-pill pill-warn",
+      useCase: "DE Use Case: Filter aggregated bucket totals AFTER GROUP BY completes",
+      code: `SELECT country, COUNT(*) AS orders
+FROM orders
+GROUP BY country
+HAVING COUNT(*) > 5;`,
+      tip: "Interview catch: HAVING cannot filter ungrouped raw columns efficiently — and non-aggregated columns inside HAVING fail strict SQL engines.",
+      resultLabel: "GATE 2 FACTS",
+      resultCols: ["Property", "HAVING Behavior"],
+      resultRows: [
+        { cls: "res-amber", cells: ["Runs When", "AFTER GROUP BY"] },
+        { cls: "res-amber", cells: ["Scope", "Grouped Totals"] },
+        { cls: "res-amber", cells: ["Use Case", "COUNT(*), SUM > N"] },
+        { cls: "res-match", cells: ["Best Pair", "WHERE first -> HAVING"] },
+      ],
+      note: "Buckets CA (4) & UK (2) fail HAVING COUNT(*) > 5; only IN (8) returns.",
+    },
+    compare: {
+      bridge: "FAST vs SLOW",
+      leftTitle: "BAD (HAVING)",
+      leftKey: "100M rows",
+      leftCols: ["step", "rows"],
+      leftRows: [
+        { c1: "GROUP", c2: "100M", state: "is-dropped", badge: "SLOW" },
+        { c1: "TIME", c2: "14.2s", state: "is-dropped", badge: "CPU!" },
+        { c1: "KEEP", c2: "80K", state: "is-kept", badge: "LATE" },
+      ],
+      rightTitle: "FIX (WHERE)",
+      rightKey: "80K rows",
+      rightCols: ["step", "rows"],
+      rightRows: [
+        { c1: "WHERE", c2: "80K", state: "is-match", badge: "CUT" },
+        { c1: "TIME", c2: "0.3s", state: "is-match", badge: "47×✓" },
+        { c1: "GROUP", c2: "TINY", state: "is-match", badge: "FAST" },
+      ],
+      perfPill: "SAVE THIS RULE",
+      perfClass: "row-count-pill pill-warn",
+      useCase: "Execution order: FROM -> WHERE (Rows) -> GROUP BY -> HAVING (Buckets)",
+      code: `-- Fast Production Pattern:
+SELECT country, COUNT(*) AS orders
+FROM orders
+WHERE country = 'IN'      -- Gate 1: raw rows
+GROUP BY country
+HAVING COUNT(*) > 5;      -- Gate 2: group totals`,
+      tip: "Golden rule: Push every row-level filter into WHERE and save HAVING strictly for aggregates like COUNT(*) > 5.",
+      resultLabel: "WHERE vs HAVING",
+      resultCols: ["Rule", "WHERE", "HAVING"],
+      resultRows: [
+        { cls: "res-match", cells: ["When", "Before GROUP", "After GROUP"] },
+        { cls: "res-match", cells: ["Filters", "Raw Rows", "Group Totals"] },
+        { cls: "res-amber", cells: ["Speed", "80K (0.3s)", "100M (14.2s)"] },
+        { cls: "res-purple", cells: ["Agg Fn?", "NO", "YES"] },
+      ],
+      note: "Combining WHERE + HAVING gives clean business logic AND 99% lower scan cost.",
+    },
+  };
+
+  const d4TabBtns = document.querySelectorAll("[data-d4]");
+  const d4Bridge = document.getElementById("d4-bridge-tag");
+  const d4BridgeMobile = document.getElementById("d4-bridge-tag-mobile");
+  const d4LeftTitle = document.getElementById("d4-left-title");
+  const d4LeftKey = document.getElementById("d4-left-key");
+  const d4LeftHead = document.getElementById("d4-left-head");
+  const d4LeftRows = document.getElementById("d4-left-rows");
+  const d4RightTitle = document.getElementById("d4-right-title");
+  const d4RightKey = document.getElementById("d4-right-key");
+  const d4RightHead = document.getElementById("d4-right-head");
+  const d4RightRows = document.getElementById("d4-right-rows");
+  const d4UseCase = document.getElementById("d4-usecase");
+  const d4Code = document.getElementById("d4-code");
+  const d4Tip = document.getElementById("d4-tip");
+  const d4ResultLabel = document.getElementById("d4-result-label");
+  const d4PerfPill = document.getElementById("d4-perf-pill");
+  const d4ResultHead = document.getElementById("d4-result-head");
+  const d4ResultBody = document.getElementById("d4-result-body");
+  const d4DropNote = document.getElementById("d4-drop-note");
+  const d4CopyBtn = document.getElementById("d4-copy-btn");
+
+  function setMiniHead(headEl, colNames) {
+    if (!headEl) return;
+    const tr = document.createElement("tr");
+    [...colNames, "state"].forEach((name, idx) => {
+      const th = document.createElement("th");
+      if (idx === 2) th.className = "col-status";
+      th.textContent = name;
+      tr.appendChild(th);
+    });
+    headEl.replaceChildren(tr);
+  }
+
+  function applyDay4View(key) {
+    const spec = D4_MODES[key];
+    if (!spec || !d4Code) return;
+
+    if (d4Bridge) d4Bridge.textContent = spec.bridge;
+    if (d4BridgeMobile) d4BridgeMobile.textContent = spec.bridge;
+    if (d4LeftTitle) d4LeftTitle.textContent = spec.leftTitle;
+    if (d4LeftKey) d4LeftKey.textContent = spec.leftKey;
+    if (d4RightTitle) d4RightTitle.textContent = spec.rightTitle;
+    if (d4RightKey) d4RightKey.textContent = spec.rightKey;
+    if (d4UseCase) d4UseCase.textContent = spec.useCase;
+    d4Code.textContent = spec.code;
+    if (d4Tip) d4Tip.textContent = spec.tip;
+    if (d4ResultLabel) d4ResultLabel.textContent = spec.resultLabel;
+    if (d4PerfPill) {
+      d4PerfPill.textContent = spec.perfPill;
+      d4PerfPill.className = spec.perfClass;
+    }
+    if (d4DropNote) d4DropNote.textContent = spec.note;
+
+    setMiniHead(d4LeftHead, spec.leftCols);
+    if (spec.leftRows) {
+      renderInputRows(
+        d4LeftRows,
+        spec.leftRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+        spec.leftRows.map((r) => ({ state: r.state, badge: r.badge })),
+      );
+    } else {
+      renderInputRows(d4LeftRows, D4_RAW_ROWS, spec.leftStates);
+    }
+
+    setMiniHead(d4RightHead, spec.rightCols);
+    renderInputRows(
+      d4RightRows,
+      spec.rightRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+      spec.rightRows.map((r) => ({ state: r.state, badge: r.badge })),
+    );
+
+    renderMatrixTable(d4ResultHead, d4ResultBody, spec.resultCols, spec.resultRows);
+  }
+
+  d4TabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.d4;
+      if (!D4_MODES[k]) return;
+      d4TabBtns.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      applyDay4View(k);
+    });
+  });
+
+  if (d4TabBtns.length > 0) {
+    applyDay4View("where");
+  }
+
+  if (d4CopyBtn && d4Code) {
+    d4CopyBtn.addEventListener("click", () => {
+      copyText(d4Code.textContent || "", d4CopyBtn, "Copy Code");
     });
   }
 

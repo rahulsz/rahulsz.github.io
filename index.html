@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -87,11 +87,11 @@
 
           <h2 id="pack-heading" class="card-title">Get the 2026 DE Visual Cheat-Sheet Pack</h2>
           <p class="card-desc">
-            Includes the Day 1 Coaster Roadmap, runnable Day 2 SQL Joins (<code>INNER</code>, <code>LEFT</code>,
-            <code>LEFT ANTI</code>, <code>RIGHT</code>, <code>FULL</code>), and Day 3 <code>DELETE / TRUNCATE / DROP</code> scripts.
+            Includes the Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, and Day 4
+            <code>WHERE vs HAVING</code> interactive labs &amp; runnable scripts.
           </p>
 
-          <div class="cover-mini-trio">
+          <div class="cover-mini-quad">
             <a href="#day-1-card" class="cover-thumb-wrap" title="Explore Day 1 Data Engineering Roadmap 2026">
               <img src="assets/day-01-roadmap.png" alt="Day 1 Data Engineering Roadmap 2026 Cover" class="cover-thumb" loading="eager" />
               <span>Day 1 Roadmap ↓</span>
@@ -103,6 +103,10 @@
             <a href="#day-3-card" class="cover-thumb-wrap" title="Open Day 3 DELETE vs TRUNCATE vs DROP Lab">
               <img src="assets/day-03-delete-truncate-drop.png" alt="Day 3 DELETE vs TRUNCATE vs DROP Cover" class="cover-thumb" loading="eager" />
               <span>Day 3 DDL/DML ↓</span>
+            </a>
+            <a href="#day-4-card" class="cover-thumb-wrap" title="Open Day 4 WHERE vs HAVING Gate Tracer">
+              <img src="assets/day-04-where-vs-having.png" alt="Day 4 WHERE vs HAVING Execution Order Cover" class="cover-thumb" loading="eager" />
+              <span>Day 4 WHERE/HAVING ↓</span>
             </a>
           </div>
 
@@ -399,12 +403,114 @@ ROLLBACK;</code></pre>
               </div>
             </div>
           </article>
+
+          <!-- Day 4 Interactive Lab: WHERE vs HAVING -->
+          <article id="day-4-card" class="chalk-card card-green reel-card reel-playground">
+            <div class="reel-header">
+              <span class="pill pill-green">DAY 4 · 4/7</span>
+              <a href="https://www.instagram.com/rahul.lakehouse/" target="_blank" rel="noopener" class="mono-link">
+                Watch Reel ↗
+              </a>
+            </div>
+            <h3 class="reel-title">WHERE vs HAVING Execution Order</h3>
+            <p class="reel-summary">
+              Tap Gate 1, Gate 2, or Query Plan below to trace how <code>WHERE</code> cuts <code>100M</code> raw rows down
+              before <code>GROUP BY</code> builds buckets and <code>HAVING</code> filters totals:
+            </p>
+
+            <div class="tab-bar" role="tablist" aria-label="WHERE vs HAVING Filter Modes">
+              <button class="tab-btn active" role="tab" aria-selected="true" data-d4="where">1. WHERE (Gate 1)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d4="having">2. HAVING (Gate 2)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d4="compare">Compare Fast vs Slow</button>
+            </div>
+
+            <div class="mobile-bridge-bar" aria-hidden="true">
+              <span class="bridge-key">orders</span>
+              <span id="d4-bridge-tag-mobile" class="bridge-badge">BEFORE GROUP BY</span>
+            </div>
+
+            <div class="sql-inputs-grid" aria-label="orders raw rows and filtered gate output">
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d4-left-title" class="mini-table-name">RAW ROWS</span>
+                  <span id="d4-left-key" class="mini-key">6 rows</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d4-left-head">
+                      <tr>
+                        <th>id</th>
+                        <th>cty</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="d4-left-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="join-bridge" aria-hidden="true">
+                <span class="bridge-key">SQL ORDER</span>
+                <span class="bridge-arrow">━━▶</span>
+                <span id="d4-bridge-tag" class="bridge-badge">BEFORE GROUP BY</span>
+              </div>
+
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d4-right-title" class="mini-table-name">CLEAN ROWS</span>
+                  <span id="d4-right-key" class="mini-key">4 passed</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d4-right-head">
+                      <tr>
+                        <th>cty</th>
+                        <th>val</th>
+                        <th class="col-status">state</th>
+                      </tr>
+                    </thead>
+                    <tbody id="d4-right-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="playground-box playground-green">
+              <div class="pg-meta">
+                <span id="d4-usecase" class="pg-usecase pg-usecase-green">Production rule: Filter row columns in WHERE before grouping</span>
+                <button type="button" id="d4-copy-btn" class="copy-chip">Copy Code</button>
+              </div>
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="d4-code">SELECT country, COUNT(*) AS orders
+FROM orders
+WHERE country = 'IN'
+GROUP BY country;</code></pre>
+                  <p id="d4-tip" class="interview-tip tip-green"></p>
+                </div>
+
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span id="d4-result-label" class="output-label">QUERY PLAN FACTS</span>
+                    <span id="d4-perf-pill" class="row-count-pill">99% LESS SCAN</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table class="result-table" aria-live="polite">
+                      <thead id="d4-result-head"></thead>
+                      <tbody id="d4-result-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="d4-drop-note" class="drop-note"></p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
-        <!-- Upcoming Days 4-7 Series Queue -->
+        <!-- Upcoming Days 5-7 Series Queue -->
         <div class="upcoming-strip" aria-label="Upcoming Reels in the 7-Day Series">
           <span class="upcoming-head">DROPPING NEXT:</span>
-          <span class="upcoming-pill">Day 4 · WHERE vs HAVING</span>
           <span class="upcoming-pill">Day 5 · Python 4 Core Libraries</span>
           <span class="upcoming-pill">Day 6 · PySpark Partition &amp; Shuffle</span>
           <span class="upcoming-pill">Day 7 · Bronze → Silver → Gold</span>
@@ -576,7 +682,7 @@ ROLLBACK;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="assets/site-config.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

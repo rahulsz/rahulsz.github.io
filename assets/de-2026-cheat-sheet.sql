@@ -77,3 +77,32 @@ TRUNCATE TABLE orders_stage;
 
 -- 3. DROP (DDL): destroys both data AND table schema definition
 -- DROP TABLE orders_stage;
+
+-- ============================================================================
+-- @rahul.lakehouse | Day 4 Companion: WHERE vs HAVING Execution Order
+-- ============================================================================
+
+CREATE TEMP TABLE orders_geo (
+  id INT,
+  country VARCHAR(10),
+  amount INT
+);
+
+INSERT INTO orders_geo VALUES
+  (1, 'IN', 20),
+  (2, 'UK', 35),
+  (3, 'IN', 45),
+  (4, 'CA', 60),
+  (5, 'IN', 50),
+  (6, 'IN', 30);
+
+-- Fast Production Pattern: filter row-level country in WHERE BEFORE GROUP BY,
+-- then apply HAVING strictly on aggregate totals!
+SELECT
+  country,
+  COUNT(*) AS total_orders,
+  SUM(amount) AS revenue
+FROM orders_geo
+WHERE country IN ('IN', 'CA')
+GROUP BY country
+HAVING COUNT(*) > 2;
