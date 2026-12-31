@@ -818,6 +818,257 @@ HAVING COUNT(*) > 5;      -- Gate 2: group totals`,
     });
   }
 
+  // Day 5: 4 Core Python Libraries for Data Engineers Workbench
+  const D5_MODES = {
+    requests: {
+      bridge: "PAGINATED API → JSON",
+      leftTitle: "REST API",
+      leftKey: "GET /orders",
+      leftCols: ["endpoint", "items"],
+      leftRows: [
+        { c1: "page=1", c2: "100 rows", state: "is-match", badge: "200 OK" },
+        { c1: "page=2", c2: "100 rows", state: "is-match", badge: "200 OK" },
+        { c1: "cursor", c2: "null", state: "is-match", badge: "EOF" },
+      ],
+      rightTitle: "RAW JSON",
+      rightKey: "Bronze /landing",
+      rightCols: ["artifact", "rows"],
+      rightRows: [
+        { c1: "orders_p1.json", c2: "100", state: "is-kept-purple", badge: "SAVED" },
+        { c1: "orders_p2.json", c2: "100", state: "is-kept-purple", badge: "SAVED" },
+        { c1: "landing_done", c2: "200", state: "is-match", badge: "DONE" },
+      ],
+      perfPill: "2 JSON FILES",
+      perfClass: "row-count-pill",
+      useCase: "Use case: Pull paginated SaaS, Stripe & REST endpoints into raw Bronze JSON",
+      code: `import json, requests
+
+page = 1
+while True:
+    data = requests.get(
+        "https://api.store.io/orders",
+        params={"page": page, "limit": 100},
+        timeout=15,
+    ).json()
+    if not data["items"]:
+        break
+    open(f"orders_p{page}.json", "w").write(json.dumps(data["items"]))
+    if not data.get("next_cursor"):
+        break
+    page += 1`,
+      tip: "Production tip: Always set timeout= and raise_for_status() on API calls so hung SaaS endpoints never freeze your DAG.",
+      resultLabel: "1. REQUESTS RESULT",
+      resultCols: ["API Call", "Landing Output"],
+      resultRows: [
+        { cls: "res-match", cells: ["GET /orders?page=1", "orders_p1.json (200 OK)"] },
+        { cls: "res-match", cells: ["GET /orders?page=2", "orders_p2.json (200 OK)"] },
+        { cls: "res-match", cells: ["next_cursor = None", "200 Raw Records Ready"] },
+      ],
+      note: "Replace 50 unused libraries with clean cursor/page loops writing raw immutable JSON.",
+    },
+    pandas: {
+      bridge: "CSV → TYPED PARQUET",
+      leftTitle: "CSV EXTRACT",
+      leftKey: "orders.csv",
+      leftCols: ["row", "price"],
+      leftRows: [
+        { c1: "1 · Ana", c2: "$20", state: "is-match", badge: "VALID" },
+        { c1: "2 · Ben", c2: "NULL", state: "is-dropped", badge: "DROPPED" },
+        { c1: "3 · Cleo", c2: "$45", state: "is-match", badge: "VALID" },
+      ],
+      rightTitle: "PARQUET OUT",
+      rightKey: "clean.parquet",
+      rightCols: ["row", "dtype"],
+      rightRows: [
+        { c1: "1 · Ana", c2: "20.00", state: "is-kept-purple", badge: "TYPED" },
+        { c1: "NULL row", c2: "filtered", state: "is-dropped", badge: "BLOCKED" },
+        { c1: "3 · Cleo", c2: "45.00", state: "is-kept-purple", badge: "TYPED" },
+      ],
+      perfPill: "2 CLEAN ROWS",
+      perfClass: "row-count-pill pill-warn",
+      useCase: "Use case: Inspect <1 GB extracts locally and catch NULL price bugs before cloud load",
+      code: `import pandas as pd
+
+df = pd.read_csv("orders.csv")
+# Notice row 2 (Ben) has broken NULL price!
+clean_df = df.dropna(subset=["price"]).copy()
+clean_df["price"] = clean_df["price"].astype("float64")
+clean_df.to_parquet("clean.parquet", index=False)`,
+      tip: "Schema guard: Export CSVs to typed Parquet locally before uploading — downstream Athena/Redshift queries stay 5-10x faster.",
+      resultLabel: "2. PANDAS RESULT",
+      resultCols: ["CSV Input", "Parquet Output"],
+      resultRows: [
+        { cls: "res-match", cells: ["1 · Ana · \"$20\"", "float64: 20.00 (KEEP)"] },
+        { cls: "res-amber", cells: ["2 · Ben · NULL", "DROPPED (NULL Price)"] },
+        { cls: "res-match", cells: ["3 · Cleo · \"$45\"", "float64: 45.00 (KEEP)"] },
+      ],
+      note: "Row 2 (NULL price) is blocked cleanly; only schema-valid rows serialize to Parquet.",
+    },
+    boto3: {
+      bridge: "SDK → S3 + GLUE",
+      leftTitle: "PYTHON SDK",
+      leftKey: "boto3.client",
+      leftCols: ["sdk_call", "status"],
+      leftRows: [
+        { c1: "clean.parquet", c2: "12 MB", state: "is-match", badge: "UPLOADED" },
+        { c1: "s3://bronze/", c2: "put", state: "is-match", badge: "EVENT" },
+        { c1: "start_job_run", c2: "glue", state: "is-match", badge: "FIRED" },
+      ],
+      rightTitle: "AWS CLOUD",
+      rightKey: "S3 + Triggers",
+      rightCols: ["service", "state"],
+      rightRows: [
+        { c1: "S3 Bronze", c2: "stored", state: "is-kept-purple", badge: "STORED" },
+        { c1: "AWS Lambda", c2: "event", state: "is-kept-purple", badge: "INVOKED" },
+        { c1: "Glue ETL", c2: "silver", state: "is-match", badge: "RUNNING" },
+      ],
+      perfPill: "3 AWS ACTIONS",
+      perfClass: "row-count-pill",
+      useCase: "Use case: Zero-click S3 Parquet landing + event-driven Glue & Lambda orchestration",
+      code: `import boto3
+
+s3 = boto3.client("s3")
+s3.upload_file("clean.parquet", "lake-bronze", "orders.parquet")
+
+glue = boto3.client("glue")
+glue.start_job_run(
+    JobName="silver_orders_etl",
+    Arguments={"--source": "s3://lake-bronze/orders.parquet"},
+)`,
+      tip: "AWS automation tip: Pair S3 PutObject events with Lambda schema validators or Airflow operators — never upload datasets manually.",
+      resultLabel: "3. BOTO3 RESULT",
+      resultCols: ["Boto3 Call", "Cloud Event"],
+      resultRows: [
+        { cls: "res-match", cells: ["s3.upload_file(...)", "s3://bronze/orders.parquet"] },
+        { cls: "res-match", cells: ["ObjectCreated:Put", "Lambda Validator Invoked"] },
+        { cls: "res-match", cells: ["glue.start_job_run()", "Silver ETL Started (0 Manual)"] },
+      ],
+      note: "Boto3 turns local validated files into automated S3 → Lambda → Glue pipelines.",
+    },
+    pyspark: {
+      bridge: "1 NODE OOM → CLUSTER",
+      leftTitle: "50 GB INPUT",
+      leftKey: "Parquet Parts",
+      leftCols: ["slice", "size"],
+      leftRows: [
+        { c1: "Part 1", c2: "15 GB", state: "is-match", badge: "SPLIT" },
+        { c1: "Part 2", c2: "15 GB", state: "is-match", badge: "SPLIT" },
+        { c1: "Part 3", c2: "20 GB", state: "is-match", badge: "SPLIT" },
+      ],
+      rightTitle: "SPARK CLUSTER",
+      rightKey: "3 Nodes",
+      rightCols: ["executor", "time"],
+      rightRows: [
+        { c1: "Worker 1", c2: "1.2s", state: "is-match", badge: "DONE ✓" },
+        { c1: "Worker 2", c2: "1.2s", state: "is-match", badge: "DONE ✓" },
+        { c1: "Worker 3", c2: "1.4s", state: "is-match", badge: "DONE ✓" },
+      ],
+      perfPill: "3 WORKERS · 0 OOM",
+      perfClass: "row-count-pill",
+      useCase: "Use case: Scale Pandas DataFrame transforms to TBs on Databricks & AWS Glue",
+      code: `from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.appName("scale-gold").getOrCreate()
+df = spark.read.parquet("s3://lake-bronze/orders/*.parquet")
+(
+    df.filter(df.price.isNotNull())
+      .repartition(8, "country")
+      .write.mode("overwrite").parquet("s3://lake-gold/orders/")
+)`,
+      tip: "Rule of thumb: Use Pandas under ~1 GB for quick local inspection; switch to PySpark the moment data grows beyond a single node's RAM.",
+      resultLabel: "4. PYSPARK RESULT",
+      resultCols: ["Partition Slice", "Worker Output"],
+      resultRows: [
+        { cls: "res-match", cells: ["Part 0..7 (15 GB)", "Worker 1 → Gold Parquet ✓"] },
+        { cls: "res-match", cells: ["Part 8..15 (15 GB)", "Worker 2 → Gold Parquet ✓"] },
+        { cls: "res-match", cells: ["Part 16..23 (20 GB)", "Worker 3 → 50M Rows ✓"] },
+      ],
+      note: "Single-node Pandas hits MemoryError at 50 GB; PySpark splits cleanly across parallel workers.",
+    },
+  };
+
+  const d5TabBtns = document.querySelectorAll("[data-d5]");
+  const d5Bridge = document.getElementById("d5-bridge-tag");
+  const d5BridgeMobile = document.getElementById("d5-bridge-tag-mobile");
+  const d5LeftTitle = document.getElementById("d5-left-title");
+  const d5LeftKey = document.getElementById("d5-left-key");
+  const d5LeftHead = document.getElementById("d5-left-head");
+  const d5LeftRows = document.getElementById("d5-left-rows");
+  const d5RightTitle = document.getElementById("d5-right-title");
+  const d5RightKey = document.getElementById("d5-right-key");
+  const d5RightHead = document.getElementById("d5-right-head");
+  const d5RightRows = document.getElementById("d5-right-rows");
+  const d5UseCase = document.getElementById("d5-usecase");
+  const d5Code = document.getElementById("d5-code");
+  const d5Tip = document.getElementById("d5-tip");
+  const d5ResultLabel = document.getElementById("d5-result-label");
+  const d5PerfPill = document.getElementById("d5-perf-pill");
+  const d5ResultHead = document.getElementById("d5-result-head");
+  const d5ResultBody = document.getElementById("d5-result-body");
+  const d5DropNote = document.getElementById("d5-drop-note");
+  const d5CopyBtn = document.getElementById("d5-copy-btn");
+
+  function applyDay5View(key) {
+    const spec = D5_MODES[key];
+    if (!spec || !d5Code) return;
+
+    if (d5Bridge) d5Bridge.textContent = spec.bridge;
+    if (d5BridgeMobile) d5BridgeMobile.textContent = spec.bridge;
+    if (d5LeftTitle) d5LeftTitle.textContent = spec.leftTitle;
+    if (d5LeftKey) d5LeftKey.textContent = spec.leftKey;
+    if (d5RightTitle) d5RightTitle.textContent = spec.rightTitle;
+    if (d5RightKey) d5RightKey.textContent = spec.rightKey;
+    if (d5UseCase) d5UseCase.textContent = spec.useCase;
+    d5Code.textContent = spec.code;
+    if (d5Tip) d5Tip.textContent = spec.tip;
+    if (d5ResultLabel) d5ResultLabel.textContent = spec.resultLabel;
+    if (d5PerfPill) {
+      d5PerfPill.textContent = spec.perfPill;
+      d5PerfPill.className = spec.perfClass;
+    }
+    if (d5DropNote) d5DropNote.textContent = spec.note;
+
+    setMiniHead(d5LeftHead, spec.leftCols);
+    renderInputRows(
+      d5LeftRows,
+      spec.leftRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+      spec.leftRows.map((r) => ({ state: r.state, badge: r.badge })),
+    );
+
+    setMiniHead(d5RightHead, spec.rightCols);
+    renderInputRows(
+      d5RightRows,
+      spec.rightRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+      spec.rightRows.map((r) => ({ state: r.state, badge: r.badge })),
+    );
+
+    renderMatrixTable(d5ResultHead, d5ResultBody, spec.resultCols, spec.resultRows);
+  }
+
+  d5TabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.d5;
+      if (!D5_MODES[k]) return;
+      d5TabBtns.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      applyDay5View(k);
+    });
+  });
+
+  if (d5TabBtns.length > 0) {
+    applyDay5View("requests");
+  }
+
+  if (d5CopyBtn && d5Code) {
+    d5CopyBtn.addEventListener("click", () => {
+      copyText(d5Code.textContent || "", d5CopyBtn, "Copy Python");
+    });
+  }
+
   // Hero Starter Pack Lead Magnet Form
   const leadForm = document.getElementById("lead-magnet-form");
   const leadStatus = document.getElementById("lead-form-status");

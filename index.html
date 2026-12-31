@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -87,8 +87,8 @@
 
           <h2 id="pack-heading" class="card-title">Get the 2026 DE Visual Cheat-Sheet Pack</h2>
           <p class="card-desc">
-            Includes the Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, and Day 4
-            <code>WHERE vs HAVING</code> interactive labs &amp; runnable scripts.
+            Includes the Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, Day 4
+            <code>WHERE vs HAVING</code>, and Day 5 Python 4-Library starter templates.
           </p>
 
           <div class="cover-mini-quad">
@@ -107,6 +107,10 @@
             <a href="#day-4-card" class="cover-thumb-wrap" title="Open Day 4 WHERE vs HAVING Gate Tracer">
               <img src="assets/day-04-where-vs-having.png" alt="Day 4 WHERE vs HAVING Execution Order Cover" class="cover-thumb" loading="eager" />
               <span>Day 4 WHERE/HAVING ↓</span>
+            </a>
+            <a href="#day-5-card" class="cover-thumb-wrap" title="Open Day 5 4 Python Libraries Lab &amp; Starter Templates">
+              <img src="assets/day-05-python-stack.png" alt="Day 5 4 Python Libraries Every DE Needs Cover" class="cover-thumb" loading="eager" />
+              <span>Day 5 Python ↓</span>
             </a>
           </div>
 
@@ -143,6 +147,9 @@
             <div class="unlocked-actions">
               <a href="assets/de-2026-cheat-sheet.sql" download="day-02-sql-joins-pyspark.sql" class="btn btn-primary btn-sm">
                 Download SQL + PySpark File
+              </a>
+              <a href="assets/day-05-python-stack.py" download="day-05-python-de-stack.py" class="btn btn-cyan btn-sm">
+                Download Python Starter .py
               </a>
               <button type="button" id="copy-roadmap-btn" class="btn btn-ghost btn-sm">Copy 7-Step Roadmap</button>
             </div>
@@ -408,7 +415,7 @@ ROLLBACK;</code></pre>
           <article id="day-4-card" class="chalk-card card-green reel-card reel-playground">
             <div class="reel-header">
               <span class="pill pill-green">DAY 4 · 4/7</span>
-              <a href="https://www.instagram.com/rahul.lakehouse/" target="_blank" rel="noopener" class="mono-link">
+              <a href="https://www.instagram.com/rahul.lakehouse/reel/Dhjs8k0hH3J/" target="_blank" rel="noopener" class="mono-link">
                 Watch Reel ↗
               </a>
             </div>
@@ -506,12 +513,105 @@ GROUP BY country;</code></pre>
               </div>
             </div>
           </article>
+
+          <!-- Day 5 Interactive Lab: 4 Core Python Libraries for DE -->
+          <article id="day-5-card" class="chalk-card card-purple reel-card reel-playground">
+            <div class="reel-header">
+              <span class="pill pill-purple">DAY 5 · 5/7</span>
+              <a href="https://www.instagram.com/rahul.lakehouse/reel/Dhmd0VXB6gg/" target="_blank" rel="noopener" class="mono-link">
+                Watch Reel ↗
+              </a>
+            </div>
+            <h3 class="reel-title">Python for Data Engineers = Just 4 Core Libraries</h3>
+            <p class="reel-summary">
+              Forget learning 50 packages at once. Select any library below to trace the data flow and grab the
+              runnable starter template from the Reel (<code>requests</code> → <code>pandas</code> → <code>boto3</code> → <code>pyspark</code>):
+            </p>
+
+            <div class="tab-bar" role="tablist" aria-label="Python Core Data Engineering Libraries">
+              <button class="tab-btn active" role="tab" aria-selected="true" data-d5="requests">1. requests (API)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d5="pandas">2. pandas (Clean)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d5="boto3">3. boto3 (AWS S3)</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d5="pyspark">4. pyspark (Scale)</button>
+            </div>
+
+            <div class="mobile-bridge-bar" aria-hidden="true">
+              <span class="bridge-key">PYTHON STACK</span>
+              <span id="d5-bridge-tag-mobile" class="bridge-badge">PAGINATED API → JSON</span>
+            </div>
+
+            <div class="sql-inputs-grid" aria-label="Python pipeline input source and transformed output">
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d5-left-title" class="mini-table-name">REST API</span>
+                  <span id="d5-left-key" class="mini-key">GET /orders</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d5-left-head"></thead>
+                    <tbody id="d5-left-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="join-bridge" aria-hidden="true">
+                <span class="bridge-key">PIPELINE STEP</span>
+                <span class="bridge-arrow">━━▶</span>
+                <span id="d5-bridge-tag" class="bridge-badge">PAGINATED API → JSON</span>
+              </div>
+
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d5-right-title" class="mini-table-name">RAW JSON</span>
+                  <span id="d5-right-key" class="mini-key">Bronze /landing</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d5-right-head"></thead>
+                    <tbody id="d5-right-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="playground-box playground-purple">
+              <div class="pg-meta">
+                <span id="d5-usecase" class="pg-usecase pg-usecase-purple">Use case: Pull paginated SaaS, Stripe &amp; REST APIs into Bronze JSON</span>
+                <div class="pg-actions">
+                  <button type="button" id="d5-copy-btn" class="copy-chip">Copy Python</button>
+                  <a href="assets/day-05-python-stack.py" download="day-05-python-de-stack.py" class="copy-chip copy-chip-link">
+                    Download .py
+                  </a>
+                </div>
+              </div>
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="d5-code"></code></pre>
+                  <p id="d5-tip" class="interview-tip tip-purple"></p>
+                </div>
+
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span id="d5-result-label" class="output-label">1. REQUESTS RESULT</span>
+                    <span id="d5-perf-pill" class="row-count-pill">2 JSON FILES</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table class="result-table" aria-live="polite">
+                      <thead id="d5-result-head"></thead>
+                      <tbody id="d5-result-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="d5-drop-note" class="drop-note"></p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
-        <!-- Upcoming Days 5-7 Series Queue -->
+        <!-- Upcoming Days 6-7 Series Queue -->
         <div class="upcoming-strip" aria-label="Upcoming Reels in the 7-Day Series">
           <span class="upcoming-head">DROPPING NEXT:</span>
-          <span class="upcoming-pill">Day 5 · Python 4 Core Libraries</span>
           <span class="upcoming-pill">Day 6 · PySpark Partition &amp; Shuffle</span>
           <span class="upcoming-pill">Day 7 · Bronze → Silver → Gold</span>
         </div>
@@ -682,7 +782,7 @@ GROUP BY country;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="assets/site-config.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
