@@ -320,6 +320,12 @@ body {
   box-shadow: 0 0 24px rgba(56, 189, 248, 0.28);
 }
 
+.btn-amber {
+  background: var(--amber);
+  color: #020617;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.28);
+}
+
 .btn-ghost {
   background: rgba(15, 23, 42, 0.78);
   color: var(--text);
@@ -425,8 +431,8 @@ body {
 /* Cover Previews */
 .cover-mini-quad {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
@@ -1118,7 +1124,7 @@ body {
 /* Projects & Advising */
 .projects-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
 }
 

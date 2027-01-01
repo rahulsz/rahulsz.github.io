@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -88,7 +88,7 @@
           <h2 id="pack-heading" class="card-title">Get the 2026 DE Visual Cheat-Sheet Pack</h2>
           <p class="card-desc">
             Includes the Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, Day 4
-            <code>WHERE vs HAVING</code>, and Day 5 Python 4-Library starter templates.
+            <code>WHERE vs HAVING</code>, Day 5 Python 4-Library, and Day 6 PySpark Partition/Shuffle templates.
           </p>
 
           <div class="cover-mini-quad">
@@ -111,6 +111,10 @@
             <a href="#day-5-card" class="cover-thumb-wrap" title="Open Day 5 4 Python Libraries Lab &amp; Starter Templates">
               <img src="assets/day-05-python-stack.png" alt="Day 5 4 Python Libraries Every DE Needs Cover" class="cover-thumb" loading="eager" />
               <span>Day 5 Python ↓</span>
+            </a>
+            <a href="#day-6-card" class="cover-thumb-wrap" title="Open Day 6 PySpark Partition &amp; Shuffle Lab">
+              <img src="assets/day-06-pyspark-shuffle.png" alt="Day 6 PySpark Partition and Wide Shuffle Cover" class="cover-thumb" loading="eager" />
+              <span>Day 6 PySpark ↓</span>
             </a>
           </div>
 
@@ -150,6 +154,9 @@
               </a>
               <a href="assets/day-05-python-stack.py" download="day-05-python-de-stack.py" class="btn btn-cyan btn-sm">
                 Download Python Starter .py
+              </a>
+              <a href="assets/day-06-pyspark-shuffle.py" download="day-06-pyspark-shuffle.py" class="btn btn-amber btn-sm">
+                Download PySpark .py
               </a>
               <button type="button" id="copy-roadmap-btn" class="btn btn-ghost btn-sm">Copy 7-Step Roadmap</button>
             </div>
@@ -607,13 +614,105 @@ GROUP BY country;</code></pre>
               </div>
             </div>
           </article>
+          <!-- Day 6 Interactive Lab: PySpark Partition & Wide Shuffle -->
+          <article id="day-6-card" class="chalk-card card-amber reel-card reel-playground">
+            <div class="reel-header">
+              <span class="pill pill-amber">DAY 6 · 6/7</span>
+              <a href="https://www.instagram.com/rahul.lakehouse/reel/DhpAsXeBLWS/" target="_blank" rel="noopener" class="mono-link">
+                Watch Reel ↗
+              </a>
+            </div>
+            <h3 class="reel-title">PySpark Partition &amp; Wide Shuffle Internals</h3>
+            <p class="reel-summary">
+              Your Spark job rarely slows down because of file size — it stalls on wide network shuffles across workers.
+              Inspect each execution stage below (<code>filter/select</code> → <code>groupBy/join</code> → <code>broadcast</code> → <code>coalesce/repartition</code>):
+            </p>
+
+            <div class="tab-bar" role="tablist" aria-label="PySpark Execution Patterns">
+              <button class="tab-btn active" role="tab" aria-selected="true" data-d6="narrow">1. Narrow Ops</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d6="shuffle">2. Wide Shuffle</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d6="broadcast">3. Broadcast Join</button>
+              <button class="tab-btn" role="tab" aria-selected="false" data-d6="write">4. Coalesce vs Repart</button>
+            </div>
+
+            <div class="mobile-bridge-bar" aria-hidden="true">
+              <span class="bridge-key">SPARK DAG</span>
+              <span id="d6-bridge-tag-mobile" class="bridge-badge">0 MB SHUFFLE</span>
+            </div>
+
+            <div class="sql-inputs-grid" aria-label="Spark executor partition input and output state">
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d6-left-title" class="mini-table-name">EXECUTORS</span>
+                  <span id="d6-left-key" class="mini-key">3 Partitions</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d6-left-head"></thead>
+                    <tbody id="d6-left-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="join-bridge" aria-hidden="true">
+                <span class="bridge-key">NETWORK STEP</span>
+                <span class="bridge-arrow">━━▶</span>
+                <span id="d6-bridge-tag" class="bridge-badge">0 MB SHUFFLE</span>
+              </div>
+
+              <div class="mini-table">
+                <div class="mini-table-head">
+                  <span id="d6-right-title" class="mini-table-name">STAGE OUTPUT</span>
+                  <span id="d6-right-key" class="mini-key">Local RAM</span>
+                </div>
+                <div class="mini-sql-wrap">
+                  <table class="mini-sql-table">
+                    <thead id="d6-right-head"></thead>
+                    <tbody id="d6-right-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="playground-box playground-amber">
+              <div class="pg-meta">
+                <span id="d6-usecase" class="pg-usecase pg-usecase-amber">Narrow ops: filter() &amp; select() keep every partition inside its worker</span>
+                <div class="pg-actions">
+                  <button type="button" id="d6-copy-btn" class="copy-chip">Copy PySpark</button>
+                  <a href="assets/day-06-pyspark-shuffle.py" download="day-06-pyspark-shuffle.py" class="copy-chip copy-chip-link">
+                    Download .py
+                  </a>
+                </div>
+              </div>
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="d6-code"></code></pre>
+                  <p id="d6-tip" class="interview-tip tip-amber"></p>
+                </div>
+
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span id="d6-result-label" class="output-label">1. NARROW OPS TRACE</span>
+                    <span id="d6-perf-pill" class="row-count-pill">ZERO SHUFFLE</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table class="result-table" aria-live="polite">
+                      <thead id="d6-result-head"></thead>
+                      <tbody id="d6-result-body"></tbody>
+                    </table>
+                  </div>
+                  <p id="d6-drop-note" class="drop-note"></p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
-        <!-- Upcoming Days 6-7 Series Queue -->
-        <div class="upcoming-strip" aria-label="Upcoming Reels in the 7-Day Series">
-          <span class="upcoming-head">DROPPING NEXT:</span>
-          <span class="upcoming-pill">Day 6 · PySpark Partition &amp; Shuffle</span>
-          <span class="upcoming-pill">Day 7 · Bronze → Silver → Gold</span>
+        <!-- Upcoming Series Finale Queue -->
+        <div class="upcoming-strip" aria-label="Upcoming Finale in the 7-Day Series">
+          <span class="upcoming-head">FINALE DROPPING NEXT:</span>
+          <span class="upcoming-pill">Day 7 · Bronze → Silver → Gold Medallion Lakehouse</span>
         </div>
       </div>
     </section>
@@ -643,6 +742,21 @@ GROUP BY country;</code></pre>
             <p class="card-desc">
               Production-style Order-to-Cash &amp; Payments Medallion Lakehouse with metadata-driven ingestion, idempotent
               <code>MERGE INTO</code> CDC, SHA-256 hash SCD Type 2, DQ quarantine rules, Airflow MWAA, DAB &amp; pytest CI.
+            </p>
+          </article>
+
+          <article class="chalk-card card-cyan">
+            <div class="project-top">
+              <span class="pill pill-cyan">DATABRICKS · SERVERLESS · CI/CD</span>
+              <a href="https://github.com/rahulsz/databricks-supply-chain-lakehouse" target="_blank" rel="noopener" class="mono-link">
+                View Repo ↗
+              </a>
+            </div>
+            <h3 class="project-title">databricks-supply-chain-lakehouse</h3>
+            <p class="card-desc">
+              Omnichannel Supply Chain &amp; Inventory Lakehouse on Databricks Free Edition Serverless ($0 cloud cost):
+              11 entities (20,865 rows), Auto Loader <code>rescue</code> schema evolution, 5% quarantine circuit breaker,
+              SCD Type 2 Star Schema, 0.01 parity reconciliation &amp; daily GitHub Actions automation.
             </p>
           </article>
         </div>
@@ -782,7 +896,7 @@ GROUP BY country;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="assets/site-config.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

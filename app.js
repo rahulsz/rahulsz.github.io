@@ -1069,6 +1069,235 @@ df = spark.read.parquet("s3://lake-bronze/orders/*.parquet")
     });
   }
 
+  // Day 6: PySpark Partition & Wide Shuffle Workbench
+  const D6_MODES = {
+    narrow: {
+      bridge: "0 MB SHUFFLE",
+      leftTitle: "PARTS",
+      leftKey: "3 slices",
+      leftCols: ["part", "size"],
+      leftRows: [
+        { c1: "Part 0", c2: "128M", state: "is-match", badge: "LOCAL" },
+        { c1: "Part 1", c2: "128M", state: "is-match", badge: "LOCAL" },
+        { c1: "Part 2", c2: "128M", state: "is-match", badge: "LOCAL" },
+      ],
+      rightTitle: "NODES",
+      rightKey: "Parallel",
+      rightCols: ["node", "sec"],
+      rightRows: [
+        { c1: "W1", c2: "0.4s", state: "is-match", badge: "0 MB" },
+        { c1: "W2", c2: "0.4s", state: "is-match", badge: "0 MB" },
+        { c1: "W3", c2: "0.4s", state: "is-match", badge: "0 MB" },
+      ],
+      perfPill: "ZERO SHUFFLE",
+      perfClass: "row-count-pill",
+      useCase: "Narrow ops: filter() & select() keep every partition inside its own worker",
+      code: `df.filter(col("amt") > 0) \\
+  .select("order_id", "amt") \\
+  .withColumn("usd", round(col("amt"), 2))`,
+      tip: "Execution rule: Narrow transformations pipeline inside one task per partition — zero disk spill and zero network serialization.",
+      resultLabel: "1. NARROW OPS TRACE",
+      resultCols: ["Partition Stage", "Network & Disk Impact"],
+      resultRows: [
+        { cls: "res-match", cells: ["Part 0 -> filter()", "Worker 1 · 0 KB Shuffle ✓"] },
+        { cls: "res-match", cells: ["Part 1 -> select()", "Worker 2 · 0 KB Shuffle ✓"] },
+        { cls: "res-match", cells: ["Part 2 -> withColumn()", "Worker 3 · Linear Scale ✓"] },
+      ],
+      note: "P0, P1, and P2 process rows strictly inside local worker memory.",
+    },
+    shuffle: {
+      bridge: "WIDE KEY SHUFFLE",
+      leftTitle: "GROUP",
+      leftKey: "skewed",
+      leftCols: ["key", "rows"],
+      leftRows: [
+        { c1: "NULL", c2: "8.2M", state: "is-dropped", badge: "SKEW" },
+        { c1: "IN", c2: "420K", state: "is-kept", badge: "MOVE" },
+        { c1: "US", c2: "310K", state: "is-kept", badge: "MOVE" },
+      ],
+      rightTitle: "NODES",
+      rightKey: "Network",
+      rightCols: ["node", "rows"],
+      rightRows: [
+        { c1: "W1", c2: "8.2M", state: "is-dropped", badge: "OOM!" },
+        { c1: "W2", c2: "420K", state: "is-kept", badge: "WAIT" },
+        { c1: "W3", c2: "310K", state: "is-kept", badge: "WAIT" },
+      ],
+      perfPill: "DISK SPILL + OOM",
+      perfClass: "row-count-pill pill-danger",
+      useCase: "Wide shuffle: groupBy() & join() move identical keys across executors",
+      code: `# Triggers expensive Spark exchange across network:
+orders_df.groupBy("customer_id") \\
+  .agg(sum("amt").alias("total"))
+# If customer_id has 8M NULLs -> Worker 1 hits OOM!`,
+      tip: "Debug tip: Check the Spark UI SQL/Stages tab for high 'Shuffle Write' and 99th-percentile task time far exceeding median task time.",
+      resultLabel: "2. WIDE SHUFFLE TRACE",
+      resultCols: ["Spark Stage Metric", "Cluster Consequence"],
+      resultRows: [
+        { cls: "res-amber", cells: ["Network Shuffle Write", "All workers serialize & hash keys"] },
+        { cls: "res-purple", cells: ["Skewed Key (NULL = 8.2M)", "1 Executor stalls on Spill to Disk"] },
+        { cls: "res-amber", cells: ["Memory Overflow", "ExecutorLostFailure / Spark OOM"] },
+      ],
+      note: "Filter NULLs early or enable AQE skew handling before wide groupBy/join stages.",
+    },
+    broadcast: {
+      bridge: "BROADCAST < 10MB",
+      leftTitle: "FACT",
+      leftKey: "stays put",
+      leftCols: ["part", "node"],
+      leftRows: [
+        { c1: "Fact 0", c2: "W1", state: "is-match", badge: "KEEP" },
+        { c1: "Fact 1", c2: "W2", state: "is-match", badge: "KEEP" },
+        { c1: "Fact 2", c2: "W3", state: "is-match", badge: "KEEP" },
+      ],
+      rightTitle: "DIM 5M",
+      rightKey: "copied",
+      rightCols: ["dest", "ram"],
+      rightRows: [
+        { c1: "d->W1", c2: "5MB", state: "is-kept-purple", badge: "COPY" },
+        { c1: "d->W2", c2: "5MB", state: "is-kept-purple", badge: "COPY" },
+        { c1: "d->W3", c2: "5MB", state: "is-kept-purple", badge: "COPY" },
+      ],
+      perfPill: "NO FACT SHUFFLE",
+      perfClass: "row-count-pill",
+      useCase: "Fix large joins: broadcast() copies small lookup dims instead of moving 100 GB facts",
+      code: `from pyspark.sql.functions import broadcast
+
+fact_df.join(
+    broadcast(dim_customers_df),
+    on="customer_id",
+    how="left",
+)`,
+      tip: "Tuning tip: Databricks & Spark auto-broadcast under 10 MB, but large Delta/computed DataFrames often need explicit broadcast(dim) hints.",
+      resultLabel: "3. BROADCAST JOIN TRACE",
+      resultCols: ["Table Role", "Physical Execution"],
+      resultRows: [
+        { cls: "res-match", cells: ["100 GB Fact Table", "0 Bytes shuffled across workers ✓"] },
+        { cls: "res-purple", cells: ["5 MB Lookup Dimension", "Broadcasted to each Executor RAM ✓"] },
+        { cls: "res-match", cells: ["BroadcastHashJoin", "Skips SortMergeJoin shuffle step"] },
+      ],
+      note: "Only broadcast lookup tables that fit comfortably inside executor memory.",
+    },
+    write: {
+      bridge: "COALESCE vs REPART",
+      leftTitle: "BEFORE",
+      leftKey: "tiny files",
+      leftCols: ["files", "avg"],
+      leftRows: [
+        { c1: "10K", c2: "24KB", state: "is-dropped", badge: "SLOW" },
+        { c1: "LIST", c2: "high", state: "is-dropped", badge: "COST" },
+        { c1: "Skew", c2: "odd", state: "is-kept", badge: "FIX" },
+      ],
+      rightTitle: "AFTER",
+      rightKey: "Parquet",
+      rightCols: ["mode", "out"],
+      rightRows: [
+        { c1: "coal()", c2: "16", state: "is-match", badge: "0 MB" },
+        { c1: "rep()", c2: "16", state: "is-kept-purple", badge: "EVEN" },
+        { c1: "Scan", c2: "256M", state: "is-match", badge: "FAST" },
+      ],
+      perfPill: "CLEAN PARQUET",
+      perfClass: "row-count-pill",
+      useCase: "Write hygiene: coalesce() reduces files with zero shuffle; repartition() rebalances even skew",
+      code: `# Shrink 10,000 tiny files WITHOUT full shuffle:
+df.coalesce(16).write.mode("overwrite").parquet("s3://gold/")
+
+# Or rebalance skewed partitions cleanly across cluster:
+df.repartition(16, "order_date").write.parquet("s3://gold/")`,
+      tip: "Rule of thumb: Always use coalesce(N) to scale down partition count before S3 writes unless severe skew requires repartition(N, col).",
+      resultLabel: "4. PARQUET WRITE TRACE",
+      resultCols: ["Method", "When to Use"],
+      resultRows: [
+        { cls: "res-match", cells: ["df.coalesce(16)", "Merge adjacent parts · Zero shuffle ✓"] },
+        { cls: "res-purple", cells: ["df.repartition(16)", "Full shuffle · Evenly sized Parquet ✓"] },
+        { cls: "res-match", cells: ["Never 10,000 tiny files", "Protects Athena & Spark metadata reads"] },
+      ],
+      note: "Prevent the Small File Problem cleanly before committing Parquet to S3 or Delta Lake.",
+    },
+  };
+
+  const d6TabBtns = document.querySelectorAll("[data-d6]");
+  const d6Bridge = document.getElementById("d6-bridge-tag");
+  const d6BridgeMobile = document.getElementById("d6-bridge-tag-mobile");
+  const d6LeftTitle = document.getElementById("d6-left-title");
+  const d6LeftKey = document.getElementById("d6-left-key");
+  const d6LeftHead = document.getElementById("d6-left-head");
+  const d6LeftRows = document.getElementById("d6-left-rows");
+  const d6RightTitle = document.getElementById("d6-right-title");
+  const d6RightKey = document.getElementById("d6-right-key");
+  const d6RightHead = document.getElementById("d6-right-head");
+  const d6RightRows = document.getElementById("d6-right-rows");
+  const d6UseCase = document.getElementById("d6-usecase");
+  const d6Code = document.getElementById("d6-code");
+  const d6Tip = document.getElementById("d6-tip");
+  const d6ResultLabel = document.getElementById("d6-result-label");
+  const d6PerfPill = document.getElementById("d6-perf-pill");
+  const d6ResultHead = document.getElementById("d6-result-head");
+  const d6ResultBody = document.getElementById("d6-result-body");
+  const d6DropNote = document.getElementById("d6-drop-note");
+  const d6CopyBtn = document.getElementById("d6-copy-btn");
+
+  function applyDay6View(key) {
+    const spec = D6_MODES[key];
+    if (!spec || !d6Code) return;
+
+    if (d6Bridge) d6Bridge.textContent = spec.bridge;
+    if (d6BridgeMobile) d6BridgeMobile.textContent = spec.bridge;
+    if (d6LeftTitle) d6LeftTitle.textContent = spec.leftTitle;
+    if (d6LeftKey) d6LeftKey.textContent = spec.leftKey;
+    if (d6RightTitle) d6RightTitle.textContent = spec.rightTitle;
+    if (d6RightKey) d6RightKey.textContent = spec.rightKey;
+    if (d6UseCase) d6UseCase.textContent = spec.useCase;
+    d6Code.textContent = spec.code;
+    if (d6Tip) d6Tip.textContent = spec.tip;
+    if (d6ResultLabel) d6ResultLabel.textContent = spec.resultLabel;
+    if (d6PerfPill) {
+      d6PerfPill.textContent = spec.perfPill;
+      d6PerfPill.className = spec.perfClass;
+    }
+    if (d6DropNote) d6DropNote.textContent = spec.note;
+
+    setMiniHead(d6LeftHead, spec.leftCols);
+    renderInputRows(
+      d6LeftRows,
+      spec.leftRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+      spec.leftRows.map((r) => ({ state: r.state, badge: r.badge })),
+    );
+
+    setMiniHead(d6RightHead, spec.rightCols);
+    renderInputRows(
+      d6RightRows,
+      spec.rightRows.map((r) => ({ c1: r.c1, c2: r.c2 })),
+      spec.rightRows.map((r) => ({ state: r.state, badge: r.badge })),
+    );
+
+    renderMatrixTable(d6ResultHead, d6ResultBody, spec.resultCols, spec.resultRows);
+  }
+
+  d6TabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.d6;
+      if (!D6_MODES[k]) return;
+      d6TabBtns.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      applyDay6View(k);
+    });
+  });
+
+  if (d6TabBtns.length > 0) {
+    applyDay6View("narrow");
+  }
+
+  if (d6CopyBtn && d6Code) {
+    d6CopyBtn.addEventListener("click", () => {
+      copyText(d6Code.textContent || "", d6CopyBtn, "Copy PySpark");
+    });
+  }
+
   // Hero Starter Pack Lead Magnet Form
   const leadForm = document.getElementById("lead-magnet-form");
   const leadStatus = document.getElementById("lead-form-status");
@@ -1119,7 +1348,7 @@ df = spark.read.parquet("s3://lake-bronze/orders/*.parquet")
       "1. SQL Foundations — Joins (INNER, LEFT, LEFT ANTI, RIGHT, FULL), CTEs, Window Functions",
       "2. Python + APIs + Parquet — requests, pandas, boto3",
       "3. Cloud Storage — Amazon S3 partitioning & IAM",
-      "4. PySpark & DataFrames — Narrow vs Shuffle ops",
+      "4. PySpark & DataFrames — Narrow vs Wide Shuffle + Broadcast + Coalesce",
       "5. Orchestration — Apache Airflow / Step Functions",
       "6. Medallion Lakehouse — Bronze -> Silver -> Gold (Delta Lake / Databricks)",
     ].join("\n");
