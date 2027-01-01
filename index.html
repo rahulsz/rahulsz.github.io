@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -730,36 +730,137 @@ GROUP BY country;</code></pre>
           </a>
         </div>
 
-        <div class="projects-grid">
-          <article class="chalk-card card-amber">
-            <div class="project-top">
-              <span class="pill pill-amber">PYSPARK · DELTA LAKE · AWS</span>
-              <a href="https://github.com/rahulsz/ecommerce-lakehouse-aws-databricks" target="_blank" rel="noopener" class="mono-link">
-                View Repo ↗
-              </a>
+        <!-- Flagship Supply Chain Lakehouse Case Study + Video Showcase -->
+        <article id="flagship-supply-chain" class="chalk-card card-cyan project-flagship">
+          <div class="project-top">
+            <div class="flagship-badges">
+              <span class="pill pill-cyan">FLAGSHIP · DATABRICKS · $0 CLOUD</span>
+              <span class="pill pill-green">5/5 TASKS GREEN</span>
             </div>
-            <h3 class="project-title">ecommerce-lakehouse-aws-databricks</h3>
-            <p class="card-desc">
-              Production-style Order-to-Cash &amp; Payments Medallion Lakehouse with metadata-driven ingestion, idempotent
-              <code>MERGE INTO</code> CDC, SHA-256 hash SCD Type 2, DQ quarantine rules, Airflow MWAA, DAB &amp; pytest CI.
-            </p>
-          </article>
+            <a href="https://github.com/rahulsz/databricks-supply-chain-lakehouse" target="_blank" rel="noopener" class="mono-link">
+              View Repo ↗
+            </a>
+          </div>
 
-          <article class="chalk-card card-cyan">
-            <div class="project-top">
-              <span class="pill pill-cyan">DATABRICKS · SERVERLESS · CI/CD</span>
-              <a href="https://github.com/rahulsz/databricks-supply-chain-lakehouse" target="_blank" rel="noopener" class="mono-link">
-                View Repo ↗
-              </a>
+          <h3 class="project-title flagship-title">Omnichannel Supply Chain &amp; Inventory Lakehouse</h3>
+          <p class="card-desc">
+            Production-style Serverless Medallion pipeline solving phantom ATP stock, retry duplicate revenue, nested cart abandonment, and point-in-time pricing/loyalty history — verified with 14 automated tests and automated daily GitHub Actions orchestration.
+          </p>
+
+          <div id="sc-tabs" class="tab-bar" role="tablist" aria-label="Supply Chain Lakehouse Stages">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-sc-stage="video">★ Hero &amp; 60s Video</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-sc-stage="overview">1. Blueprint</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-sc-stage="ingestion">2. Ingestion (20,865)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-sc-stage="silver">3. Silver DQ (5% Gate)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-sc-stage="gold">4. Gold Star + SCD2</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-sc-stage="proof">5. Databricks 5/5 Proof</button>
+          </div>
+
+          <div class="flagship-split">
+            <div class="flagship-stage">
+              <div class="stage-frame">
+                <div id="sc-poster-view" class="stage-poster-view">
+                  <img
+                    id="sc-stage-img"
+                    src="assets/supply-chain/hero-dark-chalk.jpg"
+                    alt="Omnichannel Supply Chain Medallion Lakehouse dark Excalidraw architecture banner"
+                    loading="lazy"
+                  />
+                </div>
+
+                <div id="sc-video-view" class="stage-video-view" hidden>
+                  <video
+                    id="sc-preview-video"
+                    controls
+                    playsinline
+                    preload="metadata"
+                    poster="assets/supply-chain/hero-dark-chalk.jpg"
+                  >
+                    <source src="assets/supply-chain/preview-walkthrough.mp4" type="video/mp4" />
+                  </video>
+                </div>
+              </div>
+
+              <div class="stage-caption-bar">
+                <span id="sc-caption-tag" class="bridge-badge">MEDALLION ARCHITECTURE · 60S EXPLAINER</span>
+                <button type="button" id="sc-toggle-video-btn" class="btn btn-primary btn-sm">▶ Play 60s Video</button>
+              </div>
             </div>
-            <h3 class="project-title">databricks-supply-chain-lakehouse</h3>
-            <p class="card-desc">
-              Omnichannel Supply Chain &amp; Inventory Lakehouse on Databricks Free Edition Serverless ($0 cloud cost):
-              11 entities (20,865 rows), Auto Loader <code>rescue</code> schema evolution, 5% quarantine circuit breaker,
-              SCD Type 2 Star Schema, 0.01 parity reconciliation &amp; daily GitHub Actions automation.
-            </p>
-          </article>
-        </div>
+
+            <div class="flagship-details">
+              <div class="kpi-stat-grid" aria-label="Verified project metrics">
+                <div class="kpi-stat">
+                  <span class="kpi-val">20,865</span>
+                  <span class="kpi-label">Rows (9 REST + 2 ERP)</span>
+                </div>
+                <div class="kpi-stat">
+                  <span class="kpi-val kpi-green">5/5 PASS</span>
+                  <span class="kpi-label">4m 18s Databricks DAG</span>
+                </div>
+                <div class="kpi-stat">
+                  <span class="kpi-val kpi-amber">5% Gate</span>
+                  <span class="kpi-label">DQ Quarantine Breaker</span>
+                </div>
+                <div class="kpi-stat">
+                  <span class="kpi-val kpi-purple">14 / 14</span>
+                  <span class="kpi-label">Pytest + ≤0.01 Parity</span>
+                </div>
+              </div>
+
+              <div class="playground-box sc-detail-box">
+                <div class="pg-meta">
+                  <span id="sc-detail-title" class="pg-usecase">End-to-End Architecture (From the 10:50 Deep-Dive)</span>
+                </div>
+                <ul id="sc-detail-points" class="detail-bullets"></ul>
+                <p id="sc-detail-tip" class="interview-tip"></p>
+              </div>
+
+              <div class="flagship-actions">
+                <button type="button" id="sc-cta-play" class="btn btn-primary btn-sm">▶ Play 60s Walkthrough</button>
+                <a id="sc-full-video-link" href="#" target="_blank" rel="noopener" class="btn btn-amber btn-sm" hidden>
+                  Full 10:50 Video ↗
+                </a>
+                <a href="https://github.com/rahulsz/databricks-supply-chain-lakehouse" target="_blank" rel="noopener" class="btn btn-cyan btn-sm">
+                  GitHub Repo ↗
+                </a>
+                <a href="#advising" class="btn btn-ghost btn-sm">Build Similar Project →</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="pipeline-strip" aria-label="Verified 5-Task Databricks Serverless Workflow">
+            <span class="pipeline-head">VERIFIED DAG RUN (4m 18s):</span>
+            <span class="pipeline-node">00 setup_uc · <b>16s</b></span>
+            <span class="pipeline-node">01 bronze · <b>1m 46s</b></span>
+            <span class="pipeline-node">02 silver_cdc_dq · <b>1m 11s</b></span>
+            <span class="pipeline-node">03 gold_star · <b>49s</b></span>
+            <span class="pipeline-node">04 recon_kpis · <b>11s</b></span>
+          </div>
+        </article>
+
+        <!-- Companion AWS Production Proof -->
+        <article class="chalk-card card-amber project-companion">
+          <div class="project-top">
+            <span class="pill pill-amber">AWS · PYSPARK · DELTA LAKE</span>
+            <a href="https://github.com/rahulsz/ecommerce-lakehouse-aws-databricks" target="_blank" rel="noopener" class="mono-link">
+              View Repo ↗
+            </a>
+          </div>
+          <div class="companion-body">
+            <div>
+              <h3 class="project-title">ecommerce-lakehouse-aws-databricks</h3>
+              <p class="card-desc">
+                Order-to-Cash &amp; Payments Medallion Lakehouse on AWS with metadata-driven ingestion, idempotent
+                <code>MERGE INTO</code> CDC, SHA-256 hash SCD Type 2, DQ quarantine rules, Airflow MWAA, DAB &amp; pytest CI.
+              </p>
+            </div>
+            <div class="proof-strip" aria-label="AWS Lakehouse Stack">
+              <span class="chip">S3 + Delta Lake</span>
+              <span class="chip">Airflow MWAA</span>
+              <span class="chip">Databricks DAB</span>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -896,7 +997,7 @@ GROUP BY country;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="assets/site-config.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

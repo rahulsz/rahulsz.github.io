@@ -1435,4 +1435,166 @@ df.repartition(16, "order_date").write.parquet("s3://gold/")`,
       copyText(latestBrief, advCopyBtn, "Copy Brief for IG DM");
     });
   }
+
+  // Flagship Supply Chain Lakehouse Stage Switcher & Video Player
+  const SC_STAGES = {
+    video: {
+      img: "assets/supply-chain/hero-dark-chalk.jpg",
+      alt: "Omnichannel Supply Chain Medallion Lakehouse dark-chalk architecture banner",
+      tag: "MEDALLION ARCHITECTURE · 60S EXPLAINER",
+      title: "End-to-End Architecture (From the 10:50 Deep-Dive)",
+      bullets: [
+        "Hybrid Ingestion pulls 9 live SondaHub REST endpoints (20,730 rows) + 2 synthetic ERP procurement datasets into Unity Catalog Managed Volumes.",
+        "Medallion Delta pipeline processes 11 Bronze Auto Loader tables -> 13 Silver deduped/quarantined tables -> 5 Fact + 5 Dimension Star Schema tables.",
+        "Automated GitHub Actions CI/CD runs Ruff + 14 unit tests per commit and schedules conditional Serverless workflow triggers at 02:00 UTC.",
+      ],
+      tip: "Click ▶ Watch Video Highlight to play real scenes cut from the 10:50 Excalidraw documentary right inside this panel.",
+      showCornerPlay: true,
+    },
+    overview: {
+      img: "assets/supply-chain/stage-overview.jpg",
+      alt: "Scene 01 Omnichannel Supply Chain and Inventory Lakehouse overview blueprint",
+      tag: "SCENE 01 · BUSINESS CONTEXT",
+      title: "4 Supply-Chain Blind Spots Solved Unified in Gold",
+      bullets: [
+        "Phantom Inventory: Separates physical on-hand stock from reserved quantity (available_qty = on_hand - reserved) to block overselling.",
+        "Fulfillment & Cart Leakage: Tracks Placed -> Paid -> Shipped -> Delivered SLAs and explodes nested cart arrays (F.explode_outer) to separate stockout walkaways from price friction.",
+        "Historical Context: Preserves historical product price & customer loyalty tiers via SHA-256 SCD Type 2 instead of overwriting past KPIs.",
+      ],
+      tip: "Architecture choice: Unity Catalog Managed Volumes + Serverless SQL views deliver governed lineage at $0 cloud cost.",
+      showCornerPlay: false,
+    },
+    ingestion: {
+      img: "assets/supply-chain/stage-ingestion.jpg",
+      alt: "Scene 06 Hybrid Ingestion Architecture and 20,865 extracted records",
+      tag: "SCENE 06 · HYBRID INGESTION (20,865 ROWS)",
+      title: "Overcoming Databricks Free Edition Network Egress Blocks",
+      bullets: [
+        "Databricks Free Edition Serverless blocks outbound HTTP calls, so an external Python CLI triggered by GitHub Actions extracts paginated NDJSON cleanly.",
+        "Handles silent 200-item API pagination clamps (looping by meta['pages']), HTTP 429 rate-limit pacing (2s), and 2-hour late-write lookback windows.",
+        "Syncs watermarks.json inside UC pipeline_state Volumes so ephemeral GitHub runners never lose incremental cursor state.",
+      ],
+      tip: "Production resilience: Uploads 11 date-partitioned datasets via Databricks SDK and launches Databricks only when fresh files land.",
+      showCornerPlay: false,
+    },
+    silver: {
+      img: "assets/supply-chain/stage-silver-dq.jpg",
+      alt: "Scene 09 Silver Layer Window Deduplication, MERGE INTO, and 5 percent DQ Quarantine Gate",
+      tag: "SCENE 09 · SILVER CDC & 5% DQ BREAKER",
+      title: "Deterministic Dedup, Idempotent MERGE & Quarantine",
+      bullets: [
+        "Window.partitionBy(pk).orderBy(updated_at DESC, _ingest_ts DESC) resolves overlapping 2-hour API lookback batches before merge.",
+        "SQL MERGE INTO guarded by src.updated_at >= tgt.updated_at ensures stale retries never overwrite fresher Silver state.",
+        "Bad rows (negative order totals, reserved > on_hand) route to silver_dq_quarantine with raw payloads; a 5% circuit breaker halts poisoned runs.",
+      ],
+      tip: "Data quality habit: Never silently DROP corrupted financial rows — quarantine them with batch ID and reason for replay.",
+      showCornerPlay: false,
+    },
+    gold: {
+      img: "assets/supply-chain/stage-gold-scd2.jpg",
+      alt: "Scene 10 Gold Star Schema with 5 Dimensions, 5 Facts, and SHA-256 SCD Type 2",
+      tag: "SCENE 10 · GOLD STAR SCHEMA & SCD2",
+      title: "Strict Fact Grain, SHA-256 SCD2 & Unknown -1 Sentinels",
+      bullets: [
+        "Locks strict row grain across fact_orders, fact_order_items, fact_inventory_snapshot, fact_purchase_orders, and fact_cart_abandonment (avoiding 2.07x fan-out).",
+        "Materializes SCD Type 2 deltas in 04_ops staging tables instead of lazy Spark Connect .cache() before closing expiring ranges.",
+        "Every dimension seeds a -1 Unknown surrogate key so late-arriving facts join cleanly via effective timestamps without disappearing.",
+      ],
+      tip: "Serverless Spark Connect pitfall avoided: Static AST pytest contracts forbid .cache(), .persist(), and JVM DeltaTable APIs pre-push.",
+      showCornerPlay: false,
+    },
+    proof: {
+      img: "assets/supply-chain/proof-5of5-green.jpg",
+      alt: "Databricks Free Edition 5 of 5 Serverless workflow green execution proof",
+      tag: "LIVE PLATFORM PROOF · 5/5 SERVERLESS GREEN",
+      title: "Verified Databricks Execution & Silver-to-Gold Parity",
+      bullets: [
+        "All 5 Serverless tasks succeeded in 4m 18s: 00 setup_uc (16s), 01 bronze (1m 46s), 02 silver_cdc_dq (1m 11s), 03 gold_star (49s), 04 recon_kpis (11s).",
+        "04_ops.reconciliation_log checks Silver vs. Gold row counts & summed order totals within 0.01 tolerance (PASS/MISMATCH audit trail).",
+        "Verified cleanly on CI with Ruff linting and 14/14 passing unit & Serverless notebook compatibility tests.",
+      ],
+      tip: "Green DAG icons alone are insufficient — automated Silver-to-Gold parity assertions verify zero silent join drift every run.",
+      showCornerPlay: false,
+    },
+  };
+
+  const scTabs = document.getElementById("sc-tabs");
+  const scPosterView = document.getElementById("sc-poster-view");
+  const scVideoView = document.getElementById("sc-video-view");
+  const scVideoEl = document.getElementById("sc-preview-video");
+  const scStageImg = document.getElementById("sc-stage-img");
+  const scToggleVideoBtn = document.getElementById("sc-toggle-video-btn");
+  const scCtaPlay = document.getElementById("sc-cta-play");
+  const scCaptionTag = document.getElementById("sc-caption-tag");
+  const scDetailTitle = document.getElementById("sc-detail-title");
+  const scDetailPoints = document.getElementById("sc-detail-points");
+  const scDetailTip = document.getElementById("sc-detail-tip");
+  const scFullVideoLink = document.getElementById("sc-full-video-link");
+
+  if (scFullVideoLink && cfg.supplyChainFullVideoUrl) {
+    scFullVideoLink.href = cfg.supplyChainFullVideoUrl;
+    scFullVideoLink.hidden = false;
+  }
+
+  let scVideoActive = false;
+
+  const setScVideoOpen = (open) => {
+    scVideoActive = open;
+    if (scPosterView) scPosterView.hidden = open;
+    if (scVideoView) scVideoView.hidden = !open;
+    if (scToggleVideoBtn) {
+      scToggleVideoBtn.textContent = open ? "← Back to Diagram" : "▶ Play 60s Video";
+    }
+    if (scVideoEl) {
+      if (open) {
+        scVideoEl.play().catch(() => {});
+      } else {
+        scVideoEl.pause();
+      }
+    }
+  };
+
+  const renderScStage = (key) => {
+    const data = SC_STAGES[key] || SC_STAGES.video;
+    setScVideoOpen(false);
+    if (scStageImg) {
+      scStageImg.src = data.img;
+      scStageImg.alt = data.alt;
+    }
+    if (scCaptionTag) scCaptionTag.textContent = data.tag;
+    if (scDetailTitle) scDetailTitle.textContent = data.title;
+    if (scDetailTip) scDetailTip.textContent = data.tip;
+    if (scDetailPoints) {
+      scDetailPoints.innerHTML = data.bullets.map((line) => `<li>${line}</li>`).join("");
+    }
+  };
+
+  if (scTabs) {
+    const btns = scTabs.querySelectorAll("[data-sc-stage]");
+    btns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btns.forEach((b) => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        renderScStage(btn.dataset.scStage);
+      });
+    });
+    renderScStage("video");
+  }
+
+  const openVideoWalkthrough = () => {
+    setScVideoOpen(true);
+    const frame = document.querySelector("#flagship-supply-chain .stage-frame");
+    if (frame) frame.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  if (scCtaPlay) scCtaPlay.addEventListener("click", openVideoWalkthrough);
+  if (scToggleVideoBtn) {
+    scToggleVideoBtn.addEventListener("click", () => {
+      setScVideoOpen(!scVideoActive);
+    });
+  }
 })();
