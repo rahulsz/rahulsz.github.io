@@ -20,7 +20,7 @@
     href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -87,8 +87,8 @@
 
           <h2 id="pack-heading" class="card-title">Get the 2026 DE Visual Cheat-Sheet Pack</h2>
           <p class="card-desc">
-            Includes the Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, Day 4
-            <code>WHERE vs HAVING</code>, Day 5 Python 4-Library, and Day 6 PySpark Partition/Shuffle templates.
+            Includes all 7 covers &amp; templates: Day 1 Roadmap, Day 2 SQL Joins, Day 3 <code>DELETE / TRUNCATE / DROP</code>, Day 4
+            <code>WHERE vs HAVING</code>, Day 5 Python Stack, Day 6 PySpark Shuffle, and Day 7 Medallion Lakehouse.
           </p>
 
           <div class="cover-mini-quad">
@@ -115,6 +115,10 @@
             <a href="#day-6-card" class="cover-thumb-wrap" title="Open Day 6 PySpark Partition &amp; Shuffle Lab">
               <img src="assets/day-06-pyspark-shuffle.png" alt="Day 6 PySpark Partition and Wide Shuffle Cover" class="cover-thumb" loading="eager" />
               <span>Day 6 PySpark ↓</span>
+            </a>
+            <a href="#day-7-card" class="cover-thumb-wrap cover-thumb-finale" title="Open Day 7 Medallion Lakehouse Workbench">
+              <img src="assets/day-07-medallion-lakehouse.png" alt="Day 7 Bronze Silver Gold Medallion Lakehouse Cover" class="cover-thumb" loading="eager" />
+              <span>Day 7 Lakehouse ↓</span>
             </a>
           </div>
 
@@ -157,6 +161,9 @@
               </a>
               <a href="assets/day-06-pyspark-shuffle.py" download="day-06-pyspark-shuffle.py" class="btn btn-amber btn-sm">
                 Download PySpark .py
+              </a>
+              <a href="assets/day-07-medallion-lakehouse.py" download="day-07-medallion-lakehouse.py" class="btn btn-purple btn-sm">
+                Download Medallion .py
               </a>
               <button type="button" id="copy-roadmap-btn" class="btn btn-ghost btn-sm">Copy 7-Step Roadmap</button>
             </div>
@@ -707,13 +714,124 @@ GROUP BY country;</code></pre>
               </div>
             </div>
           </article>
+
+          <!-- DAY 7 FINALE: 3-Layer Medallion Lakehouse Interactive Workbench -->
+          <article id="day-7-card" class="chalk-card card-green reel-card">
+            <div class="card-top">
+              <span class="pill pill-green">DAY 7 · 7/7 FINALE</span>
+              <a
+                href="https://www.instagram.com/rahul.lakehouse/reel/DhsN37PBw_V/"
+                target="_blank"
+                rel="noopener"
+                class="mono-link"
+              >
+                Watch Reel ↗
+              </a>
+            </div>
+            <h3 class="reel-title">3-Layer Medallion Lakehouse (Bronze → Silver → Gold)</h3>
+            <p class="reel-summary">
+              Never clean API webhooks before saving raw payloads. Step through all 3 production layers below to trace
+              <strong>Bronze replayability</strong>, <strong>Silver rn=1 + 5% DQ Quarantine</strong>,
+              <strong>Gold Star grain</strong>, and <strong>&le; 0.01 Parity</strong>:
+            </p>
+
+            <div class="playground-box playground-green">
+              <div class="tab-bar" role="tablist" aria-label="Medallion Lakehouse Layer Switcher">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-d7="bronze">
+                  1. BRONZE RAW
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-d7="silver">
+                  2. SILVER + 5% DQ
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-d7="gold">
+                  3. GOLD STAR KPI
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-d7="parity">
+                  4. PARITY &le; 0.01
+                </button>
+              </div>
+
+              <div class="pg-meta">
+                <span id="d7-usecase" class="pg-usecase pg-usecase-green"></span>
+                <div class="pg-actions">
+                  <button type="button" id="d7-copy-btn" class="copy-chip">Copy Code</button>
+                </div>
+              </div>
+
+              <div class="sql-inputs-grid">
+                <div class="mini-table">
+                  <div class="mini-table-head">
+                    <span id="d7-left-name" class="mini-table-name">webhooks</span>
+                    <span id="d7-left-key" class="mini-key">RAW</span>
+                  </div>
+                  <div class="mini-sql-wrap">
+                    <table id="d7-left-table" class="mini-sql-table"></table>
+                  </div>
+                </div>
+
+                <div class="join-bridge" aria-hidden="true">
+                  <span id="d7-bridge-key" class="bridge-key">order_id · ts</span>
+                  <span id="d7-bridge-op" class="bridge-badge">SAVE ALL</span>
+                  <span class="bridge-arrow">→</span>
+                </div>
+
+                <div class="mini-table">
+                  <div class="mini-table-head">
+                    <span id="d7-right-name" class="mini-table-name">bronze_log</span>
+                    <span id="d7-right-key" class="mini-key">APPEND</span>
+                  </div>
+                  <div class="mini-sql-wrap">
+                    <table id="d7-right-table" class="mini-sql-table"></table>
+                  </div>
+                </div>
+              </div>
+
+              <div id="d7-mobile-bridge" class="mobile-bridge-bar"></div>
+
+              <div class="pg-bottom-grid">
+                <div class="pg-code-pane">
+                  <pre class="code-block"><code id="d7-code"></code></pre>
+                  <p id="d7-tip" class="interview-tip tip-green"></p>
+                </div>
+
+                <div class="result-panel">
+                  <div class="result-head">
+                    <span id="d7-output-label" class="output-label">OUTPUT DELTA TABLE</span>
+                    <span id="d7-row-count" class="row-count-pill">4 ROWS</span>
+                  </div>
+                  <div class="result-table-wrap">
+                    <table id="d7-result-table" class="result-table"></table>
+                  </div>
+                  <p id="d7-drop-note" class="drop-note"></p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
-        <!-- Upcoming Series Finale Queue -->
-        <div class="upcoming-strip" aria-label="Upcoming Finale in the 7-Day Series">
-          <span class="upcoming-head">FINALE DROPPING NEXT:</span>
-          <span class="upcoming-pill">Day 7 · Bronze → Silver → Gold Medallion Lakehouse</span>
-        </div>
+        <!-- Complete Organized 7-Day Series Vault Navigator -->
+        <section class="series-vault-strip" aria-label="Complete 7-Day Visual Data Engineering Series Vault">
+          <div class="vault-head">
+            <div>
+              <span class="upcoming-head">7-DAY SERIES VAULT · 7/7 REELS LIVE</span>
+              <p class="vault-sub">
+                Every Reel, interactive sandbox &amp; companion script organized in order — plus the 4 SQL Traps &amp; Series Intro carousels on Instagram.
+              </p>
+            </div>
+            <a href="https://www.instagram.com/rahul.lakehouse/" target="_blank" rel="noopener" class="mono-link">
+              All Reels &amp; Carousels @rahul.lakehouse ↗
+            </a>
+          </div>
+          <div class="vault-day-grid">
+            <a href="#day-1-card" class="vault-day-pill"><strong>Day 1</strong><span>7-Step Roadmap</span></a>
+            <a href="#day-2-card" class="vault-day-pill"><strong>Day 2</strong><span>5 SQL Joins</span></a>
+            <a href="#day-3-card" class="vault-day-pill"><strong>Day 3</strong><span>DELETE · TRUNCATE · DROP</span></a>
+            <a href="#day-4-card" class="vault-day-pill"><strong>Day 4</strong><span>WHERE vs HAVING</span></a>
+            <a href="#day-5-card" class="vault-day-pill"><strong>Day 5</strong><span>Python 4-Lib Stack</span></a>
+            <a href="#day-6-card" class="vault-day-pill"><strong>Day 6</strong><span>PySpark Shuffle</span></a>
+            <a href="#day-7-card" class="vault-day-pill vault-day-finale"><strong>Day 7 ★</strong><span>Medallion Lakehouse</span></a>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -997,7 +1115,7 @@ GROUP BY country;</code></pre>
     </div>
   </footer>
 
-  <script src="assets/site-config.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="assets/site-config.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

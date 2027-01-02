@@ -1597,4 +1597,308 @@ df.repartition(16, "order_date").write.parquet("s3://gold/")`,
       setScVideoOpen(!scVideoActive);
     });
   }
+
+  // --- Day 7: 3-Layer Medallion Lakehouse Interactive Workbench ---
+  const D7_MODES = {
+    bronze: {
+      usecase: "1. Save raw webhooks append-only with _ingested_at + _rescued_data so every replay works",
+      bridgeKey: "order_id · ts",
+      bridgeOp: "APPEND RAW",
+      mobileBridge: "webhooks -> bronze.orders_raw  |  Keep retries & bad rows untouched  ->  4 RAW",
+      leftName: "webhooks",
+      leftKey: "RAW",
+      leftHead: ["id", "amt"],
+      leftRows: [
+        { cols: ["O1", "$120"], badge: "RAW", tone: "kept" },
+        { cols: ["O1", "$120"], badge: "DUP", tone: "match" },
+        { cols: ["O2", "$85"], badge: "RAW", tone: "kept" },
+        { cols: ["O3", "-$45"], badge: "BAD", tone: "dropped" },
+      ],
+      rightName: "bronze_log",
+      rightKey: "APPEND",
+      rightHead: ["meta", "act"],
+      rightRows: [
+        { cols: ["10:00", "save"], badge: "KEEP", tone: "kept" },
+        { cols: ["10:05", "save"], badge: "KEEP", tone: "match" },
+        { cols: ["10:01", "save"], badge: "KEEP", tone: "kept" },
+        { cols: ["10:02", "flag"], badge: "KEEP", tone: "kept-purple" },
+      ],
+      code:
+        "# Bronze keeps ALL raw events (never delete before landing)\n" +
+        "bronze_df = (\n" +
+        "  raw_df.withColumn(\"_ingested_at\", F.current_timestamp())\n" +
+        "        .withColumn(\"_rescued_data\", F.when(F.col(\"amount\") <= 0, \"amt_flag\"))\n" +
+        ")\n" +
+        "bronze_df.write.format(\"delta\").mode(\"append\").saveAsTable(\"bronze.orders_raw\")",
+      tip:
+        "Interview insight: Never filter out bad rows or retry duplicates in Bronze — if a downstream Silver rule has a bug, Bronze lets you deterministically replay history without asking upstream APIs again.",
+      outputLabel: "OUTPUT TABLE · bronze.orders_raw",
+      rowCount: "4 RAW ROWS KEPT",
+      rowCountTone: "ok",
+      resultHead: ["order_id", "customer", "amount", "layer_state"],
+      resultRows: [
+        ["O1", "C1", "$120.00", "SAVED (1st)"],
+        ["O1", "C1", "$120.00", "SAVED (retry)"],
+        ["O2", "C2", "$85.50", "SAVED"],
+        ["O3", "C1", "-$45.00", "SAVED (flagged)"],
+      ],
+      dropNote: "0 rows dropped in Bronze — full raw webhook audit trail preserved.",
+    },
+    silver: {
+      usecase: "2. Deduplicate retries via Window(rn=1) + route broken rows to dq_quarantine (5% circuit breaker)",
+      bridgeKey: "rn=1 + amt>0",
+      bridgeOp: "DEDUP + DQ",
+      mobileBridge: "Window(order_id ORDER BY event_ts DESC) -> rn=1 | Quarantine amount <= 0",
+      leftName: "bronze_in",
+      leftKey: "4 ROWS",
+      leftHead: ["id", "amt"],
+      leftRows: [
+        { cols: ["O1", "$120"], badge: "RN=1", tone: "match" },
+        { cols: ["O1", "dup"], badge: "DROP", tone: "dropped" },
+        { cols: ["O2", "$85"], badge: "RN=1", tone: "match" },
+        { cols: ["O3", "-$45"], badge: "QTIN", tone: "dropped" },
+      ],
+      rightName: "dq_gate",
+      rightKey: "5% MAX",
+      rightHead: ["rule", "act"],
+      rightRows: [
+        { cols: ["dup", "skip"], badge: "MERGE", tone: "kept-purple" },
+        { cols: ["-$45", "hold"], badge: "AUDIT", tone: "dropped" },
+        { cols: ["rate", "<=5%"], badge: "PASS", tone: "match" },
+      ],
+      code:
+        "latest = bronze_df.withColumn(\"rn\", F.row_number().over(win)).filter(\"rn = 1\")\n" +
+        "silver_df = latest.filter((F.col(\"order_id\").isNotNull()) & (F.col(\"amount\") > 0))\n" +
+        "quarantine_df = latest.filter(\"amount <= 0 OR order_id IS NULL\")\n" +
+        "if (quarantine_df.count() / latest.count()) > 0.05:\n" +
+        "    raise RuntimeError(\"Silver 5% DQ Circuit Breaker Tripped!\")",
+      tip:
+        "Interview insight: Deduplicate first with Window(rn=1), then split clean vs invalid rows. Never silently drop -45 dollars; quarantine + trip the job if bad volume exceeds 5%.",
+      outputLabel: "OUTPUT TABLE · silver.orders_clean",
+      rowCount: "2 CLEAN + 1 QUARANTINED",
+      rowCountTone: "warn",
+      resultHead: ["order_id", "customer", "amount", "silver_route"],
+      resultRows: [
+        ["O1", "C1", "$120.00", "MERGE -> SILVER"],
+        ["O2", "C2", "$85.50", "MERGE -> SILVER"],
+        ["O3", "C1", "-$45.00", "QUARANTINED"],
+      ],
+      dropNote: "O1 duplicate retry dropped (rn=2); broken -$45 O3 routed cleanly into silver.dq_quarantine.",
+    },
+    gold: {
+      usecase: "3. Model clean 1-row Fact Grain joined with SCD Type 2 Dimensions (zero BI fan-out)",
+      bridgeKey: "customer_id",
+      bridgeOp: "STAR JOIN",
+      mobileBridge: "silver.orders_clean JOIN dim_customers (is_current=true) -> gold.fact_daily_revenue",
+      leftName: "silver_ok",
+      leftKey: "2 CLEAN",
+      leftHead: ["id", "amt"],
+      leftRows: [
+        { cols: ["O1", "$120"], badge: "OK", tone: "match" },
+        { cols: ["O2", "$85"], badge: "OK", tone: "match" },
+      ],
+      rightName: "dim_cust",
+      rightKey: "SCD2",
+      rightHead: ["cust", "tier"],
+      rightRows: [
+        { cols: ["C1", "Gold"], badge: "CUR", tone: "kept" },
+        { cols: ["C1", "Base"], badge: "HIST", tone: "dropped" },
+        { cols: ["C2", "Silv"], badge: "CUR", tone: "kept" },
+      ],
+      code:
+        "current_dim = dim_customers.filter(\"is_current = true\").select(\"customer_id\", \"tier\")\n" +
+        "gold_fact = (\n" +
+        "  silver_df.join(F.broadcast(current_dim), on=\"customer_id\", how=\"left\")\n" +
+        "           .groupBy(\"order_date\", \"customer_id\", \"tier\")\n" +
+        "           .agg(F.countDistinct(\"order_id\").alias(\"orders\"), F.sum(\"amount\").alias(\"revenue\"))\n" +
+        ")",
+      tip:
+        "Interview insight: Gold locks one exact Fact grain (order_date, customer_id, tier) and filters SCD Type 2 dimensions to is_current = true or effective date range — stopping 2x Power BI double-counting.",
+      outputLabel: "OUTPUT TABLE · gold.fact_daily_revenue",
+      rowCount: "2 STAR FACT ROWS",
+      rowCountTone: "ok",
+      resultHead: ["date", "cust_tier", "orders", "gold_revenue"],
+      resultRows: [
+        ["2027-01-01", "C1 · Gold", "1", "$120.00"],
+        ["2027-01-01", "C2 · Silver", "1", "$85.50"],
+      ],
+      dropNote: "C1 historical Basic SCD2 row ignored so $120.00 never fans out to $240.00 in BI tools.",
+    },
+    parity: {
+      usecase: "4. Automated Silver-to-Gold reconciliation proves every cent matches (diff <= 0.01 PASS)",
+      bridgeKey: "ABS(diff)",
+      bridgeOp: "RECONCILE",
+      mobileBridge: "Silver SUM = $205.50  vs  Gold SUM = $205.50  ->  DIFF $0.00 <= 0.01 PASS",
+      leftName: "silver_sum",
+      leftKey: "SRC",
+      leftHead: ["src", "sum"],
+      leftRows: [
+        { cols: ["Silv", "$205"], badge: "OK", tone: "match" },
+        { cols: ["Qtin", "-$45"], badge: "EXCL", tone: "dropped" },
+      ],
+      rightName: "gold_sum",
+      rightKey: "TGT",
+      rightHead: ["tgt", "sum"],
+      rightRows: [
+        { cols: ["Gold", "$205"], badge: "OK", tone: "match" },
+        { cols: ["Diff", "$0"], badge: "PASS", tone: "kept" },
+      ],
+      code:
+        "silver_sum = silver_df.agg(F.sum(\"amount\")).collect()[0][0]\n" +
+        "gold_sum   = gold_df.agg(F.sum(\"gold_revenue\")).collect()[0][0]\n" +
+        "diff = abs(float(silver_sum) - float(gold_sum))\n" +
+        "assert diff <= 0.01, f\"Silver-Gold parity breach: {diff}\"  # $0.00 -> PASS",
+      tip:
+        "Interview insight: Seniors close the loop with an automated reconciliation gate after Gold writes. If ABS(silver_sum - gold_sum) > 0.01, fail loudly before executives refresh morning dashboards.",
+      outputLabel: "PARITY AUDIT · ops.reconciliation_log",
+      rowCount: "DIFF $0.00 · PASS",
+      rowCountTone: "ok",
+      resultHead: ["check_name", "silver_sum", "gold_sum", "status"],
+      resultRows: [
+        ["daily_revenue_parity", "$205.50", "$205.50", "PASS (diff=0.00)"],
+      ],
+      dropNote: "All 3 Medallion layers reconciled to $0.00 variance — production Gold table certified.",
+    },
+  };
+
+  function d7BadgeClass(tone) {
+    if (tone === "match") return "is-match";
+    if (tone === "kept") return "is-kept";
+    if (tone === "kept-purple") return "is-kept-purple";
+    return "is-dropped";
+  }
+
+  function renderD7MiniTable(tableEl, headers, rows) {
+    if (!tableEl) return;
+    tableEl.innerHTML = "";
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    headers.forEach((h) => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    const thS = document.createElement("th");
+    thS.textContent = "state";
+    hr.appendChild(thS);
+    thead.appendChild(hr);
+    tableEl.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    rows.forEach((r) => {
+      const tr = document.createElement("tr");
+      if (r.tone === "dropped") tr.className = "row-is-dropped";
+      r.cols.forEach((c) => {
+        const td = document.createElement("td");
+        td.textContent = c;
+        tr.appendChild(td);
+      });
+      const tdB = document.createElement("td");
+      const sp = document.createElement("span");
+      sp.className = "row-badge " + d7BadgeClass(r.tone);
+      sp.textContent = r.badge;
+      tdB.appendChild(sp);
+      tr.appendChild(tdB);
+      tbody.appendChild(tr);
+    });
+    tableEl.appendChild(tbody);
+  }
+
+  const d7Usecase = document.getElementById("d7-usecase");
+  const d7Code = document.getElementById("d7-code");
+  const d7Tip = document.getElementById("d7-tip");
+  const d7OutputLabel = document.getElementById("d7-output-label");
+  const d7RowCount = document.getElementById("d7-row-count");
+  const d7ResultTable = document.getElementById("d7-result-table");
+  const d7DropNote = document.getElementById("d7-drop-note");
+  const d7CopyBtn = document.getElementById("d7-copy-btn");
+  const d7LeftName = document.getElementById("d7-left-name");
+  const d7LeftKey = document.getElementById("d7-left-key");
+  const d7RightName = document.getElementById("d7-right-name");
+  const d7RightKey = document.getElementById("d7-right-key");
+  const d7LeftTable = document.getElementById("d7-left-table");
+  const d7RightTable = document.getElementById("d7-right-table");
+  const d7BridgeKey = document.getElementById("d7-bridge-key");
+  const d7BridgeOp = document.getElementById("d7-bridge-op");
+  const d7MobileBridge = document.getElementById("d7-mobile-bridge");
+  const d7Tabs = document.querySelectorAll("[data-d7]");
+
+  function applyDay7View(key) {
+    const spec = D7_MODES[key];
+    if (!spec) return;
+    if (d7Usecase) d7Usecase.textContent = spec.usecase;
+    if (d7BridgeKey) d7BridgeKey.textContent = spec.bridgeKey;
+    if (d7BridgeOp) d7BridgeOp.textContent = spec.bridgeOp;
+    if (d7MobileBridge) d7MobileBridge.textContent = spec.mobileBridge;
+    if (d7LeftName) d7LeftName.textContent = spec.leftName;
+    if (d7LeftKey) d7LeftKey.textContent = spec.leftKey;
+    if (d7RightName) d7RightName.textContent = spec.rightName;
+    if (d7RightKey) d7RightKey.textContent = spec.rightKey;
+    renderD7MiniTable(d7LeftTable, spec.leftHead, spec.leftRows);
+    renderD7MiniTable(d7RightTable, spec.rightHead, spec.rightRows);
+    if (d7Code) d7Code.textContent = spec.code;
+    if (d7Tip) d7Tip.textContent = spec.tip;
+    if (d7OutputLabel) d7OutputLabel.textContent = spec.outputLabel;
+    if (d7RowCount) {
+      d7RowCount.textContent = spec.rowCount;
+      d7RowCount.className = "row-count-pill" + (spec.rowCountTone === "warn" ? " pill-warn" : "");
+    }
+    if (d7DropNote) d7DropNote.textContent = spec.dropNote;
+
+    if (d7ResultTable) {
+      d7ResultTable.innerHTML = "";
+      const thead = document.createElement("thead");
+      const hRow = document.createElement("tr");
+      spec.resultHead.forEach((h) => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        hRow.appendChild(th);
+      });
+      thead.appendChild(hRow);
+      d7ResultTable.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      spec.resultRows.forEach((row) => {
+        const tr = document.createElement("tr");
+        row.forEach((cell) => {
+          const td = document.createElement("td");
+          if (cell.includes("QUARANTINED")) {
+            const pill = document.createElement("span");
+            pill.className = "null-pill";
+            pill.textContent = cell;
+            td.appendChild(pill);
+          } else {
+            td.textContent = cell;
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      d7ResultTable.appendChild(tbody);
+    }
+  }
+
+  d7Tabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.getAttribute("data-d7");
+      if (!D7_MODES[k]) return;
+      d7Tabs.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      applyDay7View(k);
+    });
+  });
+
+  if (d7Tabs.length) {
+    applyDay7View("bronze");
+  }
+
+  if (d7CopyBtn && d7Code) {
+    d7CopyBtn.addEventListener("click", () => {
+      copyText(d7Code.textContent, d7CopyBtn, "Copy Code");
+    });
+  }
 })();
